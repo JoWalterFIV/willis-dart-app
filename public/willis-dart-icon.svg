@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="barrel" x1="0" y1="-9" x2="0" y2="9" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f2f4f7"/>
+      <stop offset="0.45" stop-color="#9aa3ad"/>
+      <stop offset="1" stop-color="#4a525c"/>
+    </linearGradient>
+    <radialGradient id="bg" cx="50%" cy="45%" r="65%">
+      <stop offset="0" stop-color="#1d2530"/>
+      <stop offset="1" stop-color="#0d1117"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Hintergrund (vollflächig, maskable-tauglich) -->
+  <rect width="512" height="512" fill="url(#bg)"/>
+
+  <!-- Dartscheibe -->
+  <g transform="translate(256 256)">
+    <circle r="196" fill="#0a0d12"/>
+    <circle r="178" fill="#1a2029"/>
+    <!-- Double-Ring: grün unterlegt, rot gestrichelt (20 Segmente) -->
+    <circle r="170" fill="none" stroke="#17a37f" stroke-width="18"/>
+    <circle r="170" fill="none" stroke="#e0283f" stroke-width="18"
+            stroke-dasharray="53.41 53.41" transform="rotate(-9)"/>
+    <!-- Triple-Ring -->
+    <circle r="108" fill="none" stroke="#17a37f" stroke-width="14"/>
+    <circle r="108" fill="none" stroke="#e0283f" stroke-width="14"
+            stroke-dasharray="33.93 33.93" transform="rotate(-9)"/>
+    <!-- Bull -->
+    <circle r="20" fill="#17a37f"/>
+    <circle r="9" fill="#e0283f"/>
+  </g>
+
+  <!-- W -->
+  <polyline points="120,176 186,352 256,236 326,352 392,176"
+            fill="none" stroke="#0a0d12" stroke-width="70"
+            stroke-linejoin="miter" stroke-miterlimit="3" stroke-linecap="square"/>
+  <polyline points="120,176 186,352 256,236 326,352 392,176"
+            fill="none" stroke="#f6f1e7" stroke-width="48"
+            stroke-linejoin="miter" stroke-miterlimit="3" stroke-linecap="square"/>
+
+  <!-- Pfeil: trifft die Mittelspitze des W -->
+  <g transform="translate(262 214) rotate(-48) scale(0.86)">
+    <!-- Spitze -->
+    <polygon points="0,0 40,-3.5 40,3.5" fill="#c9ced6" stroke="#0a0d12" stroke-width="2"/>
+    <!-- Barrel -->
+    <rect x="38" y="-9" width="72" height="18" rx="5" fill="url(#barrel)" stroke="#0a0d12" stroke-width="2.5"/>
+    <g stroke="#3a414a" stroke-width="2">
+      <line x1="56" y1="-8" x2="56" y2="8"/>
+      <line x1="64" y1="-8" x2="64" y2="8"/>
+      <line x1="72" y1="-8" x2="72" y2="8"/>
+      <line x1="80" y1="-8" x2="80" y2="8"/>
+      <line x1="88" y1="-8" x2="88" y2="8"/>
+    </g>
+    <!-- Schaft -->
+    <rect x="108" y="-4.5" width="44" height="9" fill="#20262f" stroke="#0a0d12" stroke-width="2"/>
+    <!-- Flights -->
+    <polygon points="140,-3 160,-36 200,-36 190,-3" fill="#ffc531" stroke="#0a0d12" stroke-width="3" stroke-linejoin="round"/>
+    <polygon points="140,3 160,36 200,36 190,3" fill="#ff9f1c" stroke="#0a0d12" stroke-width="3" stroke-linejoin="round"/>
+  </g>
+</svg>

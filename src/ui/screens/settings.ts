@@ -1,0 +1,129 @@
+import { h, header, toast, confirmDialog } from '../dom';
+import { t } from '../../i18n';
+import { appSettings, updateSettings, APP_VERSION, registration, applyTheme, initSettings } from '../app';
+import { clearAll } from '../../storage/db';
+import { exportBackup, importBackup } from '../../storage/backup';
+import type { AppSettings } from '../../storage/db';
+import { go } from '../router';
+
+async function isOfflineReady(): Promise<boolean> {
+  if (appSettings().offlineReady) return true;
+  try {
+    if (!navigator.serviceWorker?.controller) return false;
+    const keys = await caches.keys();
+    return keys.some((k) => k.includes('precache'));
+  } catch {
+    return false;
+  }
+}
+
+export async function settingsScreen(root: HTMLElement) {
+  root.append(header(t('settings.title')));
+  const body = h('div');
+  root.append(body);
+
+  const render = async () => {
+    const st = appSettings();
+    const set = async (patch: Partial<AppSettings>) => {
+      await updateSettings(patch);
+      void render();
+    };
+    const sw = (label: string, key: 'sound' | 'vibration' | 'aiAnimation' | 'magnifier') =>
+      h('label', { class: 'switch' }, h('span', null, label),
+        h('input', { type: 'checkbox', checked: st[key], onchange: (e: Event) => void set({ [key]: (e.target as HTMLInputElement).checked }) }));
+    const seg = <T extends string>(opts: [T, string][], cur: T, on: (v: T) => void, label: string) =>
+      h('div', { class: 'seg', role: 'radiogroup', 'aria-label': label },
+        opts.map(([v, l]) => h('button', { class: `btn ${cur === v ? 'active' : ''}`, role: 'radio', 'aria-checked': String(cur === v), onclick: () => on(v) }, l)));
+
+    const offline = import.meta.env.DEV ? null : await isOfflineReady();
+    const fileInput = h('input', {
+      type: 'file', accept: 'application/json,.json', class: 'sr-only', 'aria-label': t('settings.import'),
+      onchange: async (e: Event) => {
+        const f = (e.target as HTMLInputElement).files?.[0];
+        (e.target as HTMLInputElement).value = '';
+        if (!f) return;
+        if (!(await confirmDialog(t('settings.importConfirm'), t('settings.import'), true))) return;
+        try {
+          const res = await importBackup(await f.text());
+          await initSettings();
+          toast(t('settings.importDone', res));
+          void render();
+        } catch (err) {
+          toast((err as Error).message, 4000);
+        }
+      },
+    });
+
+    body.replaceChildren(
+      h('h2', null, t('settings.input')),
+      seg([['keypad', t('game.input.keypad')], ['board', t('game.input.board')]], st.inputMode, (v) => void set({ inputMode: v }), t('settings.input')),
+      sw(t('settings.magnifier'), 'magnifier'),
+      h('h2', null, 'Feedback'),
+      sw(t('settings.sound'), 'sound'),
+      sw(t('settings.vibration'), 'vibration'),
+      sw(t('settings.aiAnimation'), 'aiAnimation'),
+      h('h2', null, t('settings.theme')),
+      seg([['system', t('settings.theme.system')], ['dark', t('settings.theme.dark')], ['light', t('settings.theme.light')]], st.theme, (v) => { void set({ theme: v }).then(applyTheme); }, t('settings.theme')),
+      h('h2', null, t('settings.language')),
+      h('p', { style: 'margin:0' }, 'Deutsch'),
+      h('h2', null, t('settings.backup')),
+      h('p', { class: 'muted small', style: 'margin-top:0' }, t('settings.backupHint')),
+      h('div', { class: 'stack' },
+        h('button', {
+          class: 'btn block',
+          onclick: async () => {
+            const data = await exportBackup(APP_VERSION);
+            const json = JSON.stringify(data, null, 1);
+            const name = `willis-darts-backup-${new Date().toISOString().slice(0, 10)}.json`;
+            const file = new File([json], name, { type: 'application/json' });
+            const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean };
+            if (nav.canShare?.({ files: [file] }) && /iPhone|iPad|Android/i.test(navigator.userAgent)) {
+              try {
+                await navigator.share({ files: [file], title: name });
+                return;
+              } catch {
+                /* Abbruch → Download */
+              }
+            }
+            const url = URL.createObjectURL(file);
+            const a = h('a', { href: url, download: name });
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 5000);
+          },
+        }, `⬇ ${t('settings.export')}`),
+        h('button', { class: 'btn block', onclick: () => fileInput.click() }, `⬆ ${t('settings.import')}`),
+        fileInput,
+        h('button', {
+          class: 'btn danger block',
+          onclick: async () => {
+            if (!(await confirmDialog(t('settings.deleteAllConfirm'), t('settings.deleteAll'), true))) return;
+            if (!(await confirmDialog(t('settings.deleteAllConfirm2'), t('settings.deleteAll'), true))) return;
+            await clearAll();
+            await initSettings();
+            go('home');
+          },
+        }, t('settings.deleteAll')),
+      ),
+      h('h2', null, 'App'),
+      h('div', { class: 'card stack' },
+        h('div', null, `${t('settings.version')}: `, h('b', null, APP_VERSION)),
+        h('div', { class: offline ? 'status-ok' : 'muted' },
+          offline === null ? t('settings.offlineDev') : offline ? t('settings.offlineReady') : t('settings.offlinePending')),
+        registration() ? h('button', {
+          class: 'btn',
+          onclick: async () => {
+            try {
+              await registration()!.update();
+              toast('OK');
+            } catch {
+              toast('Offline – später erneut versuchen');
+            }
+          },
+        }, t('settings.checkUpdate')) : null,
+      ),
+    );
+  };
+  await render();
+}
