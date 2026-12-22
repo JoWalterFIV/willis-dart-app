@@ -7,6 +7,11 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '0.8.2',
+    date: '22.12.2026',
+    items: ['Schrappen kürzer und knackiger („tschck" statt „tsch").'],
+  },
+  {
     version: '0.8.1',
     date: '22.12.2026',
     items: [

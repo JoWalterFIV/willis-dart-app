@@ -264,14 +264,16 @@ export function klack(volume = 1) {
 }
 
 /** Rauschen mit Rauheit (Amplitudenmodulation) und Filterschwenk – Grundlage für Schrappgeräusche. */
-function scrapeNoise(c: AudioContext, t0: number, ms: number, gain: number, freq: number) {
+function scrapeNoise(c: AudioContext, t0: number, ms: number, gain: number, freq: number, short = false) {
   const len = Math.max(1, Math.floor(c.sampleRate * (ms / 1000)));
   const buf = c.createBuffer(1, len, c.sampleRate);
   const data = buf.getChannelData(0);
   let grain = 0;
   for (let i = 0; i < len; i++) {
     if (i % 90 === 0) grain = 0.35 + Math.random() * 0.65; // körnig: wechselnde Lautstärke
-    const env = Math.sin(Math.PI * (i / len)) ** 0.7;
+    const x = i / len;
+    // short: sofort laut, schnell abfallend (knapper); sonst weicher Bogen
+    const env = short ? Math.min(1, x * 25) * (1 - x) ** 2.2 : Math.sin(Math.PI * x) ** 0.7;
     data[i] = (Math.random() * 2 - 1) * grain * env;
   }
   const src = c.createBufferSource();
@@ -287,15 +289,20 @@ function scrapeNoise(c: AudioContext, t0: number, ms: number, gain: number, freq
   src.start(t0);
 }
 
-/** Schrappen: Pfeil streift die Flights eines steckenden Pfeils (Kunststoff, kurz und rau). */
+/** Schrappen: Pfeil streift die Flights eines steckenden Pfeils – kurzes „tsch" mit hartem Abschluss („ck"). */
 export function scrape(volume = 1, delayMs = 0) {
   if (!cfg.plopSound) return;
   try {
     const c = audio();
     if (!c) return;
     const t0 = c.currentTime + delayMs / 1000;
-    scrapeNoise(c, t0, 70 + Math.random() * 40, 0.32 * volume, 2600 + Math.random() * 900);
-    noiseBurst(c, t0, 10, 1800, 0.9, 0.12 * volume);
+    const ms = 32 + Math.random() * 14;
+    // „tsch": kurz, körnig, schnell abklingend
+    scrapeNoise(c, t0, ms, 0.3 * volume, 3400 + Math.random() * 700, true);
+    // „ck": harter, sehr kurzer Anschlag am Ende
+    const tc = t0 + (ms - 6) / 1000;
+    noiseBurst(c, tc, 5, 5200, 1.4, 0.38 * volume, 'highpass');
+    ping(c, tc, 1900, 14, 0.16 * volume, 1500);
   } catch {
     /* ignorieren */
   }
