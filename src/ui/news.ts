@@ -7,6 +7,17 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '0.4.0',
+    date: '22.12.2026',
+    items: [
+      'Haptik deutlich kräftiger. Jeder Wurf fühlt sich gleich an, Bedienknöpfe etwas leichter, Bust kräftiger, Sieg mit eigenem Muster.',
+      'KI wirft sichtbar auf eine animierte Scheibe: zielen, Flug, Einschlag am echten Landepunkt, ca. 3 s pro Pfeil. Antippen spult vor.',
+      '„Plopp"-Geräusch bei jedem KI-Pfeil (abschaltbar).',
+      'Einstellung „KI-Würfe": Sofort / Schnell / Realistisch.',
+      'Die Eingabeart „Scheibe" wurde entfernt, die Eingabe läuft über das Keypad.',
+    ],
+  },
+  {
     version: '0.3.0',
     date: '22.12.2026',
     items: [

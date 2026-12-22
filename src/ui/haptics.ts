@@ -3,23 +3,27 @@
 // das Umschalten eines versteckten <input type="checkbox" switch> per <label>.click().
 import type { AppSettings } from '../storage/db';
 
-export type HapticKind = 'tap' | 'light' | 'strong' | 'error' | 'undo' | 'win';
+/**
+ * ui    – Bedienknöpfe (Modifier, Undo, Menüs, Einstellungen): etwas leichter
+ * throw – jede Wurfeingabe, einheitlich (Zahl, Miss, Bull, Treffer/Daneben, 0–3, Aufnahme-OK)
+ * bust  – Bust / ungültige Eingabe / ausgeschieden: kräftiger als ein Wurf
+ * win   – Leg oder Spiel gewonnen: eigenes Muster
+ */
+export type HapticKind = 'ui' | 'throw' | 'bust' | 'win';
 export type VibrationStrength = AppSettings['vibrationStrength'];
 
 /** Android-Muster (ms): gerade Indizes = Vibration, ungerade = Pause. */
 export const HAPTIC_PATTERNS: Record<HapticKind, number[]> = {
-  tap: [25],
-  light: [15],
-  strong: [45],
-  error: [50, 60, 50],
-  undo: [15, 40, 15],
-  win: [60, 80, 60, 80, 120],
+  ui: [40],
+  throw: [45, 50, 75], // fühlt sich an wie bisher ein Triple („stark"): Tipp + kräftiger Nachimpuls
+  bust: [110, 60, 110, 60, 160],
+  win: [70, 90, 70, 90, 70, 90, 260],
 };
 
-export const STRENGTH_FACTOR: Record<VibrationStrength, number> = { weak: 0.6, normal: 1, strong: 1.6 };
+export const STRENGTH_FACTOR: Record<VibrationStrength, number> = { weak: 0.7, normal: 1, strong: 1.5 };
 
 /** iOS kennt nur einen einheitlichen Tick: Anzahl Ticks je Art (Abstand ca. 100 ms). */
-export const IOS_TICKS: Record<HapticKind, number> = { tap: 1, light: 1, strong: 1, undo: 1, error: 2, win: 3 };
+export const IOS_TICKS: Record<HapticKind, number> = { ui: 1, throw: 1, bust: 2, win: 3 };
 const IOS_TICK_GAP = 100;
 
 /** Muster mit Stärkefaktor (nur die Vibrationsdauern, Pausen bleiben). */
@@ -57,12 +61,13 @@ interface HapticSettings {
   iosHapticOn: 'down' | 'up';
   sound: boolean;
   clickTone: boolean;
+  plopSound: boolean;
 }
-let cfg: HapticSettings = { vibration: true, vibrationStrength: 'normal', iosHapticOn: 'down', sound: false, clickTone: false };
+let cfg: HapticSettings = { vibration: true, vibrationStrength: 'normal', iosHapticOn: 'down', sound: false, clickTone: false, plopSound: true };
 let platform: HapticPlatform = 'none';
 let lastPulseEnd = 0;
 
-export function setHapticSettings(s: Pick<AppSettings, 'vibration' | 'vibrationStrength' | 'iosHapticOn' | 'sound' | 'clickTone'>) {
+export function setHapticSettings(s: Pick<AppSettings, 'vibration' | 'vibrationStrength' | 'iosHapticOn' | 'sound' | 'clickTone' | 'plopSound'>) {
   cfg = { ...cfg, ...s };
 }
 
@@ -88,7 +93,7 @@ function iosTick() {
 }
 
 /** Löst sofort einen Haptik-Impuls aus (im Tap-Handler aufrufen, synchron zur Nutzergeste). */
-export function haptic(kind: HapticKind = 'tap') {
+export function haptic(kind: HapticKind = 'ui') {
   if (!cfg.vibration) return;
   try {
     if (platform === 'vibrate') {
@@ -107,10 +112,12 @@ export function haptic(kind: HapticKind = 'tap') {
 }
 
 /**
- * Ereignis-Haptik (Bust, Checkout, Feld geschlossen, Sieg): zweiter, deutlich anderer Impuls
- * nach der Verarbeitung – wartet, bis der Tipp-Impuls vorbei ist, damit er ihn nicht abschneidet.
+ * Ereignis-Haptik (Bust, Sieg) nach der Verarbeitung: ersetzt den noch laufenden Wurf-Impuls sofort
+ * (vibrate() bricht ein laufendes Muster ab), damit das Ergebnis ohne Verzögerung spürbar ist.
+ * Auf iOS wird gewartet, bis der Tipp-Tick vorbei ist.
  */
 export function hapticEvent(kind: HapticKind) {
+  if (platform !== 'ios') return haptic(kind);
   const wait = Math.max(0, lastPulseEnd + 70 - performance.now());
   if (wait === 0) haptic(kind);
   else setTimeout(() => haptic(kind), wait);
@@ -153,9 +160,57 @@ export function clickTone() {
 /** Signaltöne für Ereignisse. */
 export function eventTone(kind: HapticKind) {
   if (!cfg.sound) return;
-  if (kind === 'error') tone(220, 220, 0.08);
+  if (kind === 'bust') tone(220, 220, 0.08);
   else if (kind === 'win') tone(1320, 250, 0.08);
-  else if (kind === 'strong') tone(990, 60, 0.06);
+}
+
+/** „Plopp" eines Pfeils im Board: kurzer, dumpfer Einschlag (Rauschen + tiefer Ton), lokal erzeugt. */
+export function plop(volume = 1) {
+  if (!cfg.plopSound) return;
+  try {
+    const c = audio();
+    if (!c) return;
+    const t0 = c.currentTime;
+    // Rauschimpuls (Sisal) durch Bandpass
+    const len = Math.floor(c.sampleRate * 0.05);
+    const buf = c.createBuffer(1, len, c.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3);
+    const noise = c.createBufferSource();
+    noise.buffer = buf;
+    const bp = c.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.frequency.value = 1700;
+    bp.Q.value = 0.9;
+    const ng = c.createGain();
+    ng.gain.value = 0.5 * volume;
+    noise.connect(bp).connect(ng).connect(c.destination);
+    // tiefer „Plopp"-Körper mit Pitch-Abfall
+    const o = c.createOscillator();
+    const og = c.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(260, t0);
+    o.frequency.exponentialRampToValueAtTime(90, t0 + 0.08);
+    og.gain.setValueAtTime(0.0001, t0);
+    og.gain.exponentialRampToValueAtTime(0.45 * volume, t0 + 0.004);
+    og.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.12);
+    o.connect(og).connect(c.destination);
+    noise.start(t0);
+    o.start(t0);
+    o.stop(t0 + 0.14);
+  } catch {
+    /* ignorieren */
+  }
+}
+
+/** Audio im Tap-Handler entsperren (iOS/Chrome erlauben Ton erst nach einer Nutzergeste). */
+export function unlockAudio() {
+  if (!cfg.plopSound && !cfg.sound && !cfg.clickTone) return;
+  try {
+    audio();
+  } catch {
+    /* ignorieren */
+  }
 }
 
 /** Ereignis-Feedback = Haptik + optionaler Signalton. */
@@ -189,11 +244,11 @@ function tappable(target: EventTarget | null): HTMLElement | null {
   return el;
 }
 
+/** Wurfeingaben sind mit data-haptic="throw" markiert, alles andere ist Bedienung (ui). */
 function kindOf(el: HTMLElement): HapticKind {
   const k = el.closest<HTMLElement>('[data-haptic]')?.dataset.haptic as HapticKind | undefined;
   if (k && k in HAPTIC_PATTERNS) return k;
-  if (el.tagName === 'A' || el.closest('nav, .topbar')) return 'light';
-  return 'tap';
+  return 'ui';
 }
 
 let installed = false;
@@ -207,6 +262,7 @@ export function installHaptics() {
     const el = tappable(e.target);
     if (!el) return;
     flashElement(el);
+    unlockAudio();
     clickTone();
     if (!(platform === 'ios' && cfg.iosHapticOn === 'up')) haptic(kindOf(el));
   };

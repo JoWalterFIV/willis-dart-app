@@ -99,10 +99,26 @@ export function visitForm(key: string): number {
   return drawForm(seededRng(hashString(key)));
 }
 
+/** Ein KI-Wurf mit Zielpunkt und tatsächlichem Landepunkt (mm, y nach oben) – für die Animation. */
+export interface Shot {
+  target: Dart;
+  dart: Dart;
+  aim: { x: number; y: number };
+  x: number;
+  y: number;
+}
+
+/** Wirft auf ein Zielfeld; liefert Landepunkt und getroffenes Segment. */
+export function throwShot(target: Dart, sigma: number, rng: Rng = Math.random): Shot {
+  const aim = aimPoint(target);
+  const x = aim.x + gaussian(rng) * sigma;
+  const y = aim.y + gaussian(rng) * sigma * SIGMA_Y_FACTOR;
+  return { target, dart: segmentAt(x, y), aim, x, y };
+}
+
 /** Wirft auf ein Zielfeld; liefert das tatsächlich getroffene Segment. */
 export function throwAt(target: Dart, sigma: number, rng: Rng = Math.random): Dart {
-  const p = aimPoint(target);
-  return segmentAt(p.x + gaussian(rng) * sigma, p.y + gaussian(rng) * sigma * SIGMA_Y_FACTOR);
+  return throwShot(target, sigma, rng).dart;
 }
 
 export function levelSigma(level: AILevel, form = 1): number {
@@ -191,16 +207,25 @@ export function chooseX01TargetForLevel(rem: number, dartsLeft: number, mode: Ou
   return optimal;
 }
 
-export function aiX01Dart(s: X01State, level: AILevel, rng: Rng = Math.random, form = 1): Dart {
+export function aiX01Shot(s: X01State, level: AILevel, rng: Rng = Math.random, form = 1): Shot {
   const p = s.players[s.current];
   const target = chooseX01TargetForLevel(p.remaining, 3 - s.visitDarts.length, s.settings.outMode, p.isIn, level, rng);
-  return throwAt(target, levelSigma(level, form), rng);
+  return throwShot(target, levelSigma(level, form), rng);
+}
+
+export function aiX01Dart(s: X01State, level: AILevel, rng: Rng = Math.random, form = 1): Dart {
+  return aiX01Shot(s, level, rng, form).dart;
 }
 
 /** KI wirft auf ein vorgegebenes Doppel (Double-Round / Bob's 27). */
+export function aiDoubleShot(target: DoubleTarget, level: AILevel, sbCounts = false, rng: Rng = Math.random, form = 1): Shot & { hit: boolean } {
+  const shot = throwShot(doubleTargetDart(target), levelSigma(level, form), rng);
+  return { ...shot, hit: hitsDoubleTarget(shot.dart, target, sbCounts) };
+}
+
 export function aiDoubleDart(target: DoubleTarget, level: AILevel, sbCounts = false, rng: Rng = Math.random, form = 1): { dart: Dart; hit: boolean } {
-  const dart = throwAt(doubleTargetDart(target), levelSigma(level, form), rng);
-  return { dart, hit: hitsDoubleTarget(dart, target, sbCounts) };
+  const r = aiDoubleShot(target, level, sbCounts, rng, form);
+  return { dart: r.dart, hit: r.hit };
 }
 
 export interface X01SimResult {

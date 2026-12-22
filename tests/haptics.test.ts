@@ -2,27 +2,38 @@ import { describe, it, expect } from 'vitest';
 import { scaledPattern, detectPlatform, HAPTIC_PATTERNS, IOS_TICKS, patternDuration } from '../src/ui/haptics';
 
 describe('Haptik-Muster', () => {
-  it('Arten laut Spezifikation', () => {
-    expect(HAPTIC_PATTERNS).toEqual({
-      tap: [25], light: [15], strong: [45], error: [50, 60, 50], undo: [15, 40, 15], win: [60, 80, 60, 80, 120],
-    });
+  it('vier Arten: Bedienung, Wurf (einheitlich), Bust, Sieg', () => {
+    expect(Object.keys(HAPTIC_PATTERNS).sort()).toEqual(['bust', 'throw', 'ui', 'win']);
   });
 
-  it('Stärke schwach/normal/stark = Faktor 0,6 / 1 / 1,6 auf die Vibrationsdauer, Pausen bleiben', () => {
-    expect(scaledPattern('tap', 'weak')).toEqual([15]);
-    expect(scaledPattern('tap', 'normal')).toEqual([25]);
-    expect(scaledPattern('tap', 'strong')).toEqual([40]);
-    expect(scaledPattern('error', 'strong')).toEqual([80, 60, 80]);
-    expect(scaledPattern('win', 'weak')).toEqual([36, 80, 36, 80, 72]);
+  it('Bedienknöpfe etwas leichter als ein Wurf (ca. 40 ms bei „normal")', () => {
+    expect(scaledPattern('ui')).toEqual([40]);
+    const vibOnly = (p: number[]) => p.filter((_, i) => i % 2 === 0).reduce((a, b) => a + b, 0);
+    expect(vibOnly(scaledPattern('throw'))).toBeGreaterThan(vibOnly(scaledPattern('ui')) * 2);
   });
 
-  it('Bust fühlt sich anders an als ein normaler Wurf', () => {
-    expect(scaledPattern('error')).not.toEqual(scaledPattern('tap'));
-    expect(patternDuration(scaledPattern('error'))).toBeGreaterThan(patternDuration(scaledPattern('tap')) * 4);
+  it('Wurf fühlt sich an wie bisher ein Triple auf „stark" oder kräftiger', () => {
+    // bisher Triple: 25 ms Tipp + 45 ms Ereignis-Impuls, auf „stark" ×1,6 → 40 + 72 ms
+    const p = scaledPattern('throw');
+    expect(p[0]).toBeGreaterThanOrEqual(40);
+    expect(p[2]).toBeGreaterThanOrEqual(72);
   });
 
-  it('iOS: error = 2 Ticks, win = 3 Ticks, sonst 1', () => {
-    expect(IOS_TICKS).toEqual({ tap: 1, light: 1, strong: 1, undo: 1, error: 2, win: 3 });
+  it('Bust ist kräftiger als ein Wurf, Sieg ist anders', () => {
+    expect(patternDuration(scaledPattern('bust'))).toBeGreaterThan(patternDuration(scaledPattern('throw')));
+    expect(Math.max(...scaledPattern('bust'))).toBeGreaterThan(Math.max(...scaledPattern('throw')));
+    expect(scaledPattern('win')).not.toEqual(scaledPattern('bust'));
+    expect(scaledPattern('win').length).toBeGreaterThan(scaledPattern('bust').length);
+  });
+
+  it('Stärke schwach/normal/stark = Faktor 0,7 / 1 / 1,5 auf die Vibrationsdauer, Pausen bleiben', () => {
+    expect(scaledPattern('ui', 'weak')).toEqual([28]);
+    expect(scaledPattern('ui', 'strong')).toEqual([60]);
+    expect(scaledPattern('throw', 'strong')).toEqual([68, 50, 113]);
+  });
+
+  it('iOS: Bust = 2 Ticks, Sieg = 3 Ticks, sonst 1', () => {
+    expect(IOS_TICKS).toEqual({ ui: 1, throw: 1, bust: 2, win: 3 });
   });
 });
 

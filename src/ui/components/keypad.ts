@@ -20,16 +20,16 @@ export function keypad(onDart: (d: Dart) => void, disabled = false): HTMLElement
     };
     const nums = Array.from({ length: 20 }, (_, i) => i + 1).map((n) =>
       h('button', {
-        class: 'btn', disabled, 'aria-label': `${mod === 'S' ? '' : mod === 'D' ? 'Double ' : 'Triple '}${n}`,
+        class: 'btn', 'data-haptic': 'throw', disabled, 'aria-label': `${mod === 'S' ? '' : mod === 'D' ? 'Double ' : 'Triple '}${n}`,
         onclick: () => fire({ ring: mod, number: n }),
       }, `${mod === 'S' ? '' : mod}${n}`),
     );
     wrap.replaceChildren(
       h('div', { class: 'mods' }, modBtn('S', t('game.single'), 's'), modBtn('D', t('game.double'), 'd'), modBtn('T', t('game.triple'), 't')),
       ...nums,
-      h('button', { class: 'btn', disabled: disabled || mod === 'T', onclick: () => fire(mod === 'D' ? { ring: 'DB', number: null } : { ring: 'SB', number: null }) }, mod === 'D' ? 'Bull' : '25'),
-      h('button', { class: 'btn wide', disabled, onclick: () => fire({ ring: 'DB', number: null }) }, t('game.bull')),
-      h('button', { class: 'btn wide miss', disabled, onclick: () => fire({ ring: 'MISS', number: null }) }, t('game.miss')),
+      h('button', { class: 'btn', 'data-haptic': 'throw', disabled: disabled || mod === 'T', onclick: () => fire(mod === 'D' ? { ring: 'DB', number: null } : { ring: 'SB', number: null }) }, mod === 'D' ? 'Bull' : '25'),
+      h('button', { class: 'btn wide', 'data-haptic': 'throw', disabled, onclick: () => fire({ ring: 'DB', number: null }) }, t('game.bull')),
+      h('button', { class: 'btn wide miss', 'data-haptic': 'throw', disabled, onclick: () => fire({ ring: 'MISS', number: null }) }, t('game.miss')),
     );
   };
   render();
@@ -58,7 +58,7 @@ export function cricketKeypad(
     };
     const nums = [20, 19, 18, 17, 16, 15].map((n) =>
       h('button', {
-        class: `btn ${opts.dead?.(n) ? 'dead' : ''}`, disabled,
+        class: `btn ${opts.dead?.(n) ? 'dead' : ''}`, 'data-haptic': 'throw', disabled,
         'aria-label': `${mod === 'S' ? '' : mod === 'D' ? 'Double ' : 'Triple '}${n}`,
         onclick: () => fire({ ring: mod, number: n }),
       }, `${mod === 'S' ? '' : mod}${n}`),
@@ -67,11 +67,11 @@ export function cricketKeypad(
     wrap.replaceChildren(
       h('div', { class: 'mods' }, modBtn('S', t('game.single'), 's'), modBtn('D', t('game.double'), 'd'), modBtn('T', t('game.triple'), 't')),
       ...nums,
-      h('button', { class: `btn ${bullDead}`, disabled: disabled || mod === 'T', onclick: () => fire(mod === 'D' ? { ring: 'DB', number: null } : { ring: 'SB', number: null }) }, mod === 'D' ? 'Bull' : '25'),
-      h('button', { class: `btn ${bullDead}`, disabled, onclick: () => fire({ ring: 'DB', number: null }) }, t('game.bull')),
-      h('button', { class: 'btn miss', disabled, onclick: () => fire({ ring: 'MISS', number: null }) }, t('game.miss')),
-      h('button', { class: 'btn wide small-txt', disabled, onclick: () => fire({ ring: 'MISS', number: null }, true) }, t('game.otherNumber')),
-      h('button', { class: 'btn small-txt', 'data-haptic': 'light', disabled: disabled || !opts.canEndVisit, onclick: () => onEndVisit() }, t('game.endVisit')),
+      h('button', { class: `btn ${bullDead}`, 'data-haptic': 'throw', disabled: disabled || mod === 'T', onclick: () => fire(mod === 'D' ? { ring: 'DB', number: null } : { ring: 'SB', number: null }) }, mod === 'D' ? 'Bull' : '25'),
+      h('button', { class: `btn ${bullDead}`, 'data-haptic': 'throw', disabled, onclick: () => fire({ ring: 'DB', number: null }) }, t('game.bull')),
+      h('button', { class: 'btn miss', 'data-haptic': 'throw', disabled, onclick: () => fire({ ring: 'MISS', number: null }) }, t('game.miss')),
+      h('button', { class: 'btn wide small-txt', 'data-haptic': 'throw', disabled, onclick: () => fire({ ring: 'MISS', number: null }, true) }, t('game.otherNumber')),
+      h('button', { class: 'btn small-txt', 'data-haptic': 'throw', disabled: disabled || !opts.canEndVisit, onclick: () => onEndVisit() }, t('game.endVisit')),
     );
   };
   render();
@@ -83,7 +83,7 @@ export function visitPad(onSubmit: (score: number) => void, validate: (score: nu
   let val = '';
   const display = h('div', { class: 'display', 'aria-live': 'polite' }, '0');
   const wrap = h('div', { class: 'visitpad', role: 'group', 'aria-label': 'Aufnahme-Eingabe' });
-  const okBtn = h('button', { class: 'btn primary', disabled, onclick: () => submit() }, 'OK');
+  const okBtn = h('button', { class: 'btn primary', 'data-haptic': 'throw', disabled, onclick: () => submit() }, 'OK');
   const update = () => {
     display.textContent = val || '0';
     const n = Number(val || '0');

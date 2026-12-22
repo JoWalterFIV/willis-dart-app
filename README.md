@@ -4,7 +4,9 @@ Dart-Scoring als installierbare Progressive Web App – läuft komplett offline,
 
 **Spielmodi:** X01 (301/501/701/901/frei, Double-In, Single/Double/Master-Out, Legs/Sets, 1–4 Spieler), Cricket (Standard, Cut-Throat, Ohne Punkte; Legs, 1–4 Spieler), Double-Round (Halbierungs-Doppel-Training), Bob's 27. In allen Modi optional ein KI-Gegner (10 Stufen von „Anfänger“ Ø ~15 bis „Profi“ Ø ~100, optional „Mitwachsend“).
 
-**Feedback:** Jeder Knopf gibt sofort Haptik (Android: Vibration, iPhone ab iOS 18: System-Tick), Ereignisse wie Bust/Checkout/Sieg haben eigene Muster. Stärke, Klick-Ton und Signaltöne sind in den Einstellungen wählbar.
+**Feedback:** Jeder Knopf gibt sofort Haptik (Android: Vibration, iPhone ab iOS 18: System-Tick). Jeder Wurf fühlt sich einheitlich an, Bedienknöpfe etwas leichter, Bust kräftiger, Sieg mit eigenem Muster. Stärke, Klick-Ton und Signaltöne sind in den Einstellungen wählbar.
+
+**KI-Würfe:** Die KI wirft sichtbar auf eine animierte Scheibe (ca. 3 s pro Pfeil, Landepunkt aus dem Streuungsmodell, „Plopp“ per Web Audio). Einstellbar: Sofort / Schnell / Realistisch; Antippen spult vor.
 
 ## Installation auf dem Handy
 
@@ -36,7 +38,7 @@ npm run preview   # Build lokal ansehen (inkl. Service Worker)
 ```
 src/core/      reine Spiellogik (kein DOM): board, dart, x01, cricket, checkout, doubleRound, bobs27, ai, cricketAI, adaptive, stats, engine
 src/storage/   IndexedDB-Wrapper (idb) und JSON-Backup
-src/ui/        Screens, Komponenten (Keypad, Dartscheibe, Diagramme), Router, Styles, haptics.ts (zentrale Haptik)
+src/ui/        Screens, Komponenten (Keypad, animierte KI-Scheibe, Diagramme), Router, Styles, haptics.ts (zentrale Haptik + Töne)
 src/i18n/      alle Texte zentral (de.ts)
 scripts/       Icon-Generierung, KI-Report/-Kalibrierung (laufen direkt mit Node via ts-hooks.mjs)
 tests/         Vitest

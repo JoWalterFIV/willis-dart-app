@@ -4,31 +4,31 @@ import type { AILevel, GameRecord, Player } from '../core/dart';
 import { migrateKVV1, migratePlayerV1 } from './migrate';
 
 export interface AppSettings {
-  inputMode: 'keypad' | 'board';
   /** Signaltöne bei Ereignissen (Bust, Checkout …). */
   sound: boolean;
   /** Kurzer Klick-Ton bei jedem Tipp. */
   clickTone: boolean;
+  /** „Plopp" bei jedem KI-Pfeil auf der animierten Scheibe. */
+  plopSound: boolean;
   vibration: boolean;
   vibrationStrength: 'weak' | 'normal' | 'strong';
   /** iOS: Haptik-Tick beim Berühren (schneller) oder beim Loslassen (zuverlässiger). */
   iosHapticOn: 'down' | 'up';
-  aiAnimation: boolean;
+  /** KI-Würfe: aus (sofort), schnell, realistisch (animierte Scheibe, ca. 3 s pro Pfeil). */
+  aiAnim: 'off' | 'fast' | 'realistic';
   theme: 'system' | 'dark' | 'light';
-  magnifier: boolean;
   offlineReady: boolean;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
-  inputMode: 'keypad',
   sound: false,
   clickTone: false,
+  plopSound: true,
   vibration: true,
   vibrationStrength: 'normal',
   iosHapticOn: 'down',
-  aiAnimation: true,
+  aiAnim: 'realistic',
   theme: 'system',
-  magnifier: true,
   offlineReady: false,
 };
 
@@ -157,8 +157,16 @@ export async function getOpenGame(): Promise<GameRecord | undefined> {
 
 // ---------- Einstellungen ----------
 export async function getSettings(): Promise<AppSettings> {
-  const s = (await (await db()).get('kv', 'settings')) as Partial<AppSettings> | undefined;
-  return { ...DEFAULT_SETTINGS, ...(s ?? {}) };
+  const s = (await (await db()).get('kv', 'settings')) as (Partial<AppSettings> & Record<string, unknown>) | undefined;
+  return normalizeSettings(s);
+}
+
+/** Übernimmt alte Einstellungen: aiAnimation (an/aus) → aiAnim; inputMode/magnifier (Scheiben-Eingabe) entfallen. */
+export function normalizeSettings(s: (Partial<AppSettings> & Record<string, unknown>) | undefined): AppSettings {
+  const { inputMode: _i, magnifier: _m, aiAnimation, ...rest } = s ?? {};
+  const out: AppSettings = { ...DEFAULT_SETTINGS, ...(rest as Partial<AppSettings>) };
+  if (!rest.aiAnim && aiAnimation === false) out.aiAnim = 'off';
+  return out;
 }
 
 export async function saveSettings(s: AppSettings): Promise<void> {

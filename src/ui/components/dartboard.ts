@@ -1,8 +1,9 @@
-// SVG-Dartscheibe mit Tap-Eingabe (Polarkoordinaten) und Lupe
+// SVG-Dartscheibe zur Anzeige der KI-Würfe: Zielen, Flug, Einschlag (mit „Plopp"), Pfeile bleiben stecken
 import { s } from '../dom';
-import { BOARD_ORDER, R, segmentAt } from '../../core/board';
-import { type Dart, dartLabel } from '../../core/dart';
-import { clickTone, haptic } from '../haptics';
+import { BOARD_ORDER, R } from '../../core/board';
+import { dartLabel } from '../../core/dart';
+import type { Shot } from '../../core/ai';
+import { plop } from '../haptics';
 
 const VIEW = 200; // viewBox -200..200 (mm)
 
@@ -36,91 +37,150 @@ function boardGroup(): SVGGElement {
     s('circle', { r: R.outerBull, fill: 'var(--green)' }),
     s('circle', { r: R.bull, fill: 'var(--red)' }),
   );
-  // Drähte
   const wires = s('g', { stroke: '#8a8f98', 'stroke-width': 0.6, fill: 'none', opacity: 0.6 });
   for (const r of [R.bull, R.outerBull, R.tripleInner, R.tripleOuter, R.doubleInner, R.doubleOuter]) wires.append(s('circle', { r }));
   g.append(wires);
   return g;
 }
 
-export function dartboard(onDart: (d: Dart) => void, opts: { magnifier: boolean; disabled?: boolean }): HTMLElement {
+export type ThrowSpeed = 'realistic' | 'fast';
+
+/** Zeitplan je Pfeil (ms); dazu kommt die Pause zwischen den Pfeilen im Spiel-Screen. */
+export const THROW_TIMING: Record<ThrowSpeed, { aim: number; flight: number; hold: number }> = {
+  realistic: { aim: 1150, flight: 320, hold: 350 },
+  fast: { aim: 140, flight: 110, hold: 80 },
+};
+
+export interface AIBoard {
+  el: HTMLElement;
+  /** Animiert einen Wurf bis zum Einschlag. */
+  throwDart(shot: Shot): Promise<void>;
+  /** Pfeile ziehen (ausblenden). */
+  pullOut(): Promise<void>;
+  /** Wurde per Tipp vorgespult? */
+  skipped(): boolean;
+  /** Abbrechen (Undo, Bildschirm verlassen). */
+  cancel(): void;
+}
+
+const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+
+export function aiBoard(): AIBoard {
   const wrap = document.createElement('div');
-  wrap.className = 'board-wrap';
-  wrap.setAttribute('role', 'application');
-  wrap.setAttribute('aria-label', 'Dartscheibe: auf das getroffene Segment tippen');
+  wrap.className = 'board-wrap ai-board';
+  wrap.setAttribute('role', 'img');
+  wrap.setAttribute('aria-label', 'KI wirft – antippen zum Vorspulen');
+  wrap.dataset.haptic = 'off';
   const svg = s('svg', { class: 'board', viewBox: `${-VIEW} ${-VIEW} ${2 * VIEW} ${2 * VIEW}` });
   svg.append(boardGroup());
-  const marker = s('circle', { r: 4, fill: 'var(--accent)', stroke: '#000', 'stroke-width': 1, opacity: 0 });
-  svg.append(marker);
-  wrap.append(svg);
+  const darts = s('g');
+  const cross = s('g', { class: 'aim', opacity: 0 },
+    s('circle', { r: 11, fill: 'none', stroke: '#fff', 'stroke-width': 1.6 }),
+    s('line', { x1: -16, y1: 0, x2: -6, y2: 0, stroke: '#fff', 'stroke-width': 1.6 }),
+    s('line', { x1: 6, y1: 0, x2: 16, y2: 0, stroke: '#fff', 'stroke-width': 1.6 }),
+    s('line', { x1: 0, y1: -16, x2: 0, y2: -6, stroke: '#fff', 'stroke-width': 1.6 }),
+    s('line', { x1: 0, y1: 6, x2: 0, y2: 16, stroke: '#fff', 'stroke-width': 1.6 }),
+  );
+  svg.append(darts, cross);
+  const label = document.createElement('div');
+  label.className = 'ai-board-label';
+  const hint = document.createElement('div');
+  hint.className = 'ai-board-hint';
+  hint.textContent = 'Antippen zum Vorspulen';
+  wrap.append(svg, label, hint);
 
-  // Lupe
-  const loupe = document.createElement('div');
-  loupe.className = 'loupe';
-  const LZ = 32; // halbe Kantenlänge in mm
-  const lsvg = s('svg', { viewBox: `${-LZ} ${-LZ} ${2 * LZ} ${2 * LZ}` });
-  const lgroup = boardGroup();
-  const cross = s('g', { stroke: '#fff', 'stroke-width': 0.6 });
-  const lbl = document.createElement('div');
-  lbl.className = 'lbl';
-  lsvg.append(lgroup, cross);
-  loupe.append(lsvg, lbl);
-  wrap.append(loupe);
+  let skip = false;
+  let cancelled = false;
+  let cx = 0, cy = 120; // Startposition des Fadenkreuzes (unten)
+  wrap.addEventListener('pointerdown', () => {
+    skip = true;
+    hint.remove();
+  });
 
-  let active = false;
-  const toBoard = (e: PointerEvent) => {
-    const rect = svg.getBoundingClientRect();
-    const x = ((e.clientX - rect.left) / rect.width) * 2 * VIEW - VIEW;
-    const y = ((e.clientY - rect.top) / rect.height) * 2 * VIEW - VIEW;
-    return { x, y, px: e.clientX - rect.left, py: e.clientY - rect.top };
-  };
-  const show = (e: PointerEvent) => {
-    const p = toBoard(e);
-    marker.setAttribute('cx', String(p.x));
-    marker.setAttribute('cy', String(p.y));
-    marker.setAttribute('opacity', '1');
-    const d = segmentAt(p.x, -p.y);
-    if (opts.magnifier) {
-      loupe.classList.add('show');
-      const size = 130;
-      let top = p.py - size - 40;
-      if (top < -20) top = p.py + 40;
-      loupe.style.left = `${Math.min(Math.max(p.px - size / 2, -10), wrap.clientWidth - size + 10)}px`;
-      loupe.style.top = `${top}px`;
-      lsvg.setAttribute('viewBox', `${p.x - LZ} ${p.y - LZ} ${2 * LZ} ${2 * LZ}`);
-      cross.replaceChildren(
-        s('line', { x1: p.x - 4, y1: p.y, x2: p.x + 4, y2: p.y }),
-        s('line', { x1: p.x, y1: p.y - 4, x2: p.x, y2: p.y + 4 }),
+  /** Tween über requestAnimationFrame; endet schnell bei Vorspulen, sofort bei Abbruch. */
+  const tween = (ms: number, step: (t: number) => void) =>
+    new Promise<void>((resolve) => {
+      const t0 = performance.now();
+      const frame = (now: number) => {
+        const dur = skip ? Math.min(ms, 120) : ms;
+        const t = cancelled || dur <= 0 ? 1 : Math.min(1, (now - t0) / dur);
+        step(t);
+        if (t >= 1) resolve();
+        else requestAnimationFrame(frame);
+      };
+      requestAnimationFrame(frame);
+    });
+  const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, cancelled ? 0 : skip ? Math.min(ms, 60) : ms));
+
+  return {
+    el: wrap,
+    skipped: () => skip,
+    cancel: () => { cancelled = true; },
+    async throwDart(shot: Shot) {
+      if (cancelled) return;
+      const tm = THROW_TIMING[skip ? 'fast' : 'realistic'];
+      // 1. Zielen: Fadenkreuz gleitet zum Zielpunkt, leichtes Zittern
+      const ax = shot.aim.x, ay = -shot.aim.y;
+      const sx = cx, sy = cy;
+      const phase = Math.random() * Math.PI * 2;
+      cross.setAttribute('opacity', '0.9');
+      await tween(tm.aim, (t) => {
+        const e = ease(Math.min(1, t * 1.4));
+        const wob = (1 - t) * 4;
+        const x = sx + (ax - sx) * e + Math.sin(phase + t * 13) * wob;
+        const y = sy + (ay - sy) * e + Math.cos(phase + t * 11) * wob;
+        cross.setAttribute('transform', `translate(${x.toFixed(2)} ${y.toFixed(2)})`);
+      });
+      cx = ax;
+      cy = ay;
+      if (cancelled) return;
+      // 2. Flug: Pfeil kommt auf den Betrachter zu und steckt am Landepunkt
+      let lx = shot.x, ly = -shot.y;
+      const r = Math.hypot(lx, ly);
+      if (r > VIEW - 8) { // weit daneben: am Rand zeigen
+        lx = (lx / r) * (VIEW - 8);
+        ly = (ly / r) * (VIEW - 8);
+      }
+      const rot = Math.round(Math.random() * 90);
+      const dart = s('g', { class: 'ai-dart', transform: `translate(${lx.toFixed(2)} ${ly.toFixed(2)}) scale(3)`, opacity: 0 },
+        s('g', { transform: `rotate(${rot})` },
+          s('line', { x1: -6, y1: -6, x2: 6, y2: 6, stroke: 'var(--accent)', 'stroke-width': 2.4, 'stroke-linecap': 'round' }),
+          s('line', { x1: -6, y1: 6, x2: 6, y2: -6, stroke: 'var(--accent)', 'stroke-width': 2.4, 'stroke-linecap': 'round' }),
+        ),
+        s('circle', { r: 2.4, fill: '#e6e6e6', stroke: '#000', 'stroke-width': 0.8 }),
       );
-      lbl.textContent = dartLabel(d);
-    }
-    return d;
+      darts.append(dart);
+      await tween(tm.flight, (t) => {
+        const sc = 3 - 2 * t * t;
+        dart.setAttribute('transform', `translate(${lx.toFixed(2)} ${ly.toFixed(2)}) scale(${sc.toFixed(3)})`);
+        dart.setAttribute('opacity', String(Math.min(1, t * 2.5)));
+      });
+      if (cancelled) return;
+      // 3. Einschlag
+      plop(skip ? 0.6 : 1);
+      cross.setAttribute('opacity', '0');
+      const ripple = s('circle', { cx: lx, cy: ly, r: 3, fill: 'none', stroke: '#fff', 'stroke-width': 1.2, opacity: 0.9 });
+      darts.append(ripple);
+      void tween(260, (t) => {
+        ripple.setAttribute('r', String(3 + t * 14));
+        ripple.setAttribute('opacity', String(0.9 * (1 - t)));
+        if (t >= 1) ripple.remove();
+      });
+      label.textContent = dartLabel(shot.dart);
+      label.classList.remove('show');
+      void label.offsetWidth;
+      label.classList.add('show');
+      await wait(tm.hold);
+    },
+    async pullOut() {
+      cross.setAttribute('opacity', '0');
+      await wait(900);
+      const list = [...darts.children];
+      await tween(380, (t) => list.forEach((d) => d.setAttribute('opacity', String(1 - t))));
+      darts.replaceChildren();
+      label.classList.remove('show');
+      cx = 0;
+      cy = 120;
+    },
   };
-
-  wrap.addEventListener('pointerdown', (e) => {
-    if (opts.disabled) return;
-    active = true;
-    wrap.setPointerCapture(e.pointerId);
-    show(e);
-    e.preventDefault();
-  });
-  wrap.addEventListener('pointermove', (e) => {
-    if (active) show(e);
-  });
-  const end = (e: PointerEvent, commit: boolean) => {
-    if (!active) return;
-    active = false;
-    const d = show(e);
-    loupe.classList.remove('show');
-    marker.setAttribute('opacity', '0');
-    if (commit) {
-      // Pfeil angenommen: sofort fühlbar, bevor verarbeitet/gespeichert wird
-      haptic('tap');
-      clickTone();
-      onDart(d);
-    }
-  };
-  wrap.addEventListener('pointerup', (e) => end(e, true));
-  wrap.addEventListener('pointercancel', (e) => end(e, false));
-  return wrap;
 }

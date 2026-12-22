@@ -49,7 +49,7 @@ describe('Storage', () => {
     await getAIPlayer(5);
     await saveGame(game('g1', [a.id], true));
     await saveGame(game('g2', [a.id, 'ai-5'], false));
-    await saveSettings({ ...DEFAULT_SETTINGS, inputMode: 'board', theme: 'light' });
+    await saveSettings({ ...DEFAULT_SETTINGS, aiAnim: 'fast', theme: 'light' });
     const before = await exportBackup('test');
     const json = JSON.stringify(before);
 
@@ -65,11 +65,23 @@ describe('Storage', () => {
       kv: [...b.kv].sort((x, y) => x[0].localeCompare(y[0])),
     });
     expect(norm(after)).toEqual(norm(before));
-    expect((await getSettings()).inputMode).toBe('board');
+    expect((await getSettings()).aiAnim).toBe('fast');
   });
 
   it('lehnt fremde Dateien ab', async () => {
     await expect(importBackup('{"foo":1}')).rejects.toThrow();
     await expect(importBackup('kein json')).rejects.toThrow();
+  });
+});
+
+describe('Einstellungen aus älteren Versionen', () => {
+  it('KI-Animation an/aus → Sofort/Realistisch; Scheiben-Eingabe und Lupe entfallen', async () => {
+    const { normalizeSettings } = await import('../src/storage/db');
+    const old = normalizeSettings({ inputMode: 'board', magnifier: true, aiAnimation: false, vibration: true } as never);
+    expect(old.aiAnim).toBe('off');
+    expect('inputMode' in old).toBe(false);
+    expect('magnifier' in old).toBe(false);
+    expect(normalizeSettings({ aiAnimation: true } as never).aiAnim).toBe('realistic');
+    expect(normalizeSettings(undefined).plopSound).toBe(true);
   });
 });

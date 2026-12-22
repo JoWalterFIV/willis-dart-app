@@ -30,7 +30,7 @@ export async function settingsScreen(root: HTMLElement) {
       await updateSettings(patch);
       void render();
     };
-    const sw = (label: string, key: 'sound' | 'clickTone' | 'vibration' | 'aiAnimation' | 'magnifier') =>
+    const sw = (label: string, key: 'sound' | 'clickTone' | 'plopSound' | 'vibration') =>
       h('label', { class: 'switch' }, h('span', null, label),
         h('input', { type: 'checkbox', checked: st[key], onchange: (e: Event) => void set({ [key]: (e.target as HTMLInputElement).checked }) }));
     const seg = <T extends string>(opts: [T, string][], cur: T, on: (v: T) => void, label: string) =>
@@ -58,26 +58,27 @@ export async function settingsScreen(root: HTMLElement) {
 
     body.replaceChildren(...([
 
-      h('h2', null, t('settings.input')),
-      seg([['keypad', t('game.input.keypad')], ['board', t('game.input.board')]], st.inputMode, (v) => void set({ inputMode: v }), t('settings.input')),
-      sw(t('settings.magnifier'), 'magnifier'),
       h('h2', null, 'Feedback'),
       sw(t('settings.vibration'), 'vibration'),
       st.vibration ? h('div', { class: 'field', style: 'margin-top:8px' }, h('span', { class: 'label' }, t('settings.vibrationStrength')),
         seg([['weak', t('settings.strength.weak')], ['normal', t('settings.strength.normal')], ['strong', t('settings.strength.strong')]], st.vibrationStrength,
-          (v) => { void set({ vibrationStrength: v }).then(() => haptic('tap')); }, t('settings.vibrationStrength'))) : null,
+          (v) => { void set({ vibrationStrength: v }).then(() => haptic('throw')); }, t('settings.vibrationStrength'))) : null,
       st.vibration && hapticPlatform() === 'ios' ? h('div', { class: 'field', style: 'margin-top:8px' }, h('span', { class: 'label' }, t('settings.iosHapticOn')),
         seg([['down', t('settings.iosHapticOn.down')], ['up', t('settings.iosHapticOn.up')]], st.iosHapticOn, (v) => void set({ iosHapticOn: v }), t('settings.iosHapticOn'))) : null,
       st.vibration ? h('div', { class: 'stack', style: 'margin-top:8px' },
         h('p', { class: 'muted small', style: 'margin:0' }, hapticPlatform() === 'vibrate' ? t('settings.hapticAndroid') : hapticPlatform() === 'ios' ? t('settings.hapticIOS') : t('settings.hapticNone')),
         h('div', { class: 'seg' },
-          h('button', { class: 'btn', 'data-haptic': 'tap' }, t('settings.testTap')),
-          h('button', { class: 'btn', 'data-haptic': 'error' }, t('settings.testError')),
+          h('button', { class: 'btn' }, t('settings.testUi')),
+          h('button', { class: 'btn', 'data-haptic': 'throw' }, t('settings.testTap')),
+          h('button', { class: 'btn', 'data-haptic': 'bust' }, t('settings.testError')),
           h('button', { class: 'btn', 'data-haptic': 'win' }, t('settings.testWin')),
         )) : null,
       sw(t('settings.clickTone'), 'clickTone'),
       sw(t('settings.sound'), 'sound'),
-      sw(t('settings.aiAnimation'), 'aiAnimation'),
+      h('h2', null, t('settings.aiAnim')),
+      seg([['off', t('settings.aiAnim.off')], ['fast', t('settings.aiAnim.fast')], ['realistic', t('settings.aiAnim.realistic')]], st.aiAnim, (v) => void set({ aiAnim: v }), t('settings.aiAnim')),
+      h('p', { class: 'muted small', style: 'margin:6px 0 0' }, t('settings.aiAnimHint')),
+      sw(t('settings.plopSound'), 'plopSound'),
       h('h2', null, t('settings.theme')),
       seg([['system', t('settings.theme.system')], ['dark', t('settings.theme.dark')], ['light', t('settings.theme.light')]], st.theme, (v) => { void set({ theme: v }).then(applyTheme); }, t('settings.theme')),
       h('h2', null, t('settings.language')),
