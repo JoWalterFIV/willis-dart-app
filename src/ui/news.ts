@@ -7,6 +7,11 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '0.9.2',
+    date: '22.12.2026',
+    items: ['X01: Die letzte Aufnahme des Spielers, der gerade geworfen hat, wird fett angezeigt.'],
+  },
+  {
     version: '0.9.1',
     date: '22.12.2026',
     items: ['Menschlicherer Rhythmus: Ziel- und Wurfzeitpunkte der KI streuen, gelegentlich zögert sie kurz, aufs Doppel zielt sie länger.'],

@@ -340,6 +340,8 @@ export async function gameScreen(root: HTMLElement, params: string[]) {
     const n = s.players.length;
     const turns = s.turns;
     const lastTurn = (id: string) => [...turns].reverse().find((tt) => tt.playerId === id && tt.meta.leg === s.legIndex);
+    // Wer zuletzt geworfen hat (im laufenden Leg): dessen letzte Aufnahme wird hervorgehoben
+    const lastThrower = [...turns].reverse().find((tt) => tt.meta.leg === s.legIndex)?.playerId;
     scoreArea.replaceChildren(
       h('div', { class: boardClass(n), style: cols(n) },
         s.players.map((p, i) => {
@@ -356,7 +358,7 @@ export async function gameScreen(root: HTMLElement, params: string[]) {
               h('span', null, `L `, h('b', null, String(p.legsWon))),
               s.settings.doubleIn && !p.isIn ? h('span', null, 'nicht im Spiel') : null,
             ),
-            h('div', { class: 'meta' }, h('span', { class: 'small' }, ltText)),
+            h('div', { class: 'meta' }, h('span', { class: 'small' }, lt && p.id === lastThrower ? h('b', null, ltText) : ltText)),
           );
         }),
       ),
