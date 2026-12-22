@@ -347,7 +347,7 @@ export async function gameScreen(root: HTMLElement, params: string[]) {
         s.players.map((p, i) => {
           const live = x01LiveStats(s, p.id);
           const lt = lastTurn(p.id);
-          const ltText = lt ? `${lt.meta.visitInput ? '' : lt.darts.map(dartLabel).join(' ') + ' = '}${lt.meta.bust ? 'Bust' : lt.meta.scored}` : '–';
+          const ltText = lt ? `${lt.meta.visitInput ? '' : lt.darts.map(dartLabel).join(' / ') + ' = '}${lt.meta.bust ? 'Bust' : lt.meta.scored}` : '–';
           return h('div', { class: `pcard ${i === s.current ? 'active' : ''}`, 'aria-current': i === s.current ? 'true' : undefined },
             pname(p.id),
             h('div', { class: 'rem', 'aria-label': `Rest ${p.remaining}` }, String(p.remaining)),
@@ -358,7 +358,7 @@ export async function gameScreen(root: HTMLElement, params: string[]) {
               h('span', null, `L `, h('b', null, String(p.legsWon))),
               s.settings.doubleIn && !p.isIn ? h('span', null, 'nicht im Spiel') : null,
             ),
-            h('div', { class: 'meta' }, h('span', { class: 'small' }, lt && p.id === lastThrower ? h('b', null, ltText) : ltText)),
+            h('div', { class: 'meta' }, h('span', { class: 'last-visit' }, lt && p.id === lastThrower ? h('b', null, ltText) : ltText)),
           );
         }),
       ),
