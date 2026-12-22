@@ -7,6 +7,15 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '0.6.0',
+    date: '22.12.2026',
+    items: [
+      'Neue Dartscheibe in Sisal-Optik mit Drahtspinne, Zahlenring, „MINERS DARTS"-Schriftzug und Surround mit LED-Ring.',
+      'Größere Pfeile mit sichtbarer Stahlspitze, Barrel, Schaft und orangen Flights.',
+      'KI-Pfeile fliegen im Bogen ins Ziel (mit kurz sichtbarer Flugspur) statt nur zu wachsen.',
+    ],
+  },
+  {
     version: '0.5.0',
     date: '22.12.2026',
     items: [

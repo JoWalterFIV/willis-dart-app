@@ -5,3 +5,6 @@ coverage/
 *.log
 .DS_Store
 claude.md.bak
+
+# Referenzfotos und andere lokale Unterlagen (nicht veröffentlichen)
+referenz/
