@@ -117,8 +117,8 @@ export type ThrowSpeed = 'realistic' | 'fast';
 
 /** Zeitplan je Pfeil (ms); dazu kommt die Pause zwischen den Pfeilen im Spiel-Screen. */
 export const THROW_TIMING: Record<ThrowSpeed, { aim: number; flight: number; hold: number }> = {
-  realistic: { aim: 1050, flight: 560, hold: 300 },
-  fast: { aim: 140, flight: 160, hold: 80 },
+  realistic: { aim: 1150, flight: 260, hold: 450 },
+  fast: { aim: 140, flight: 120, hold: 80 },
 };
 
 export interface AIBoard {
@@ -156,10 +156,10 @@ function dartSprite(): SVGGElement {
     // Schaft
     s('rect', { x: -1.2, y: -40, width: 2.4, height: 15.5, rx: 0.8, fill: '#26282d' }),
     // Flight von der Kante (schmal)
-    s('path', { d: 'M -0.3 -37 L -3.2 -47 L -3.4 -61 L -0.3 -57 Z', fill: '#e8661a', stroke: '#8a3a08', 'stroke-width': 0.5, opacity: 0.95 }),
+    s('path', { d: 'M -0.3 -37 L -3.2 -47 L -3.4 -61 L -0.3 -57 Z', fill: '#ff7300', stroke: '#5a2400', 'stroke-width': 0.5, opacity: 0.95 }),
     // Flache Flights (Standardform)
-    s('path', { d: 'M 0.4 -36 L 11 -46 L 12 -60 L 0.4 -56 Z', fill: '#ff8a1f', stroke: '#9c4307', 'stroke-width': 0.6, opacity: 0.96 }),
-    s('path', { d: 'M -0.4 -36 L -8.5 -45 L -9.5 -58 L -0.4 -55 Z', fill: '#f57815', stroke: '#9c4307', 'stroke-width': 0.6, opacity: 0.93 }),
+    s('path', { d: 'M 0.4 -36 L 11 -46 L 12 -60 L 0.4 -56 Z', fill: '#ff9a1a', stroke: '#5a2400', 'stroke-width': 0.6, opacity: 1 }),
+    s('path', { d: 'M -0.4 -36 L -8.5 -45 L -9.5 -58 L -0.4 -55 Z', fill: '#ff8000', stroke: '#5a2400', 'stroke-width': 0.6, opacity: 1 }),
     s('line', { x1: 0, y1: -36, x2: 0, y2: -57, stroke: '#7a3305', 'stroke-width': 0.6 }),
   );
 }
@@ -178,7 +178,6 @@ function randomTilt(max: number): number {
 }
 
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
-const deg = (rad: number) => (rad * 180) / Math.PI;
 
 export function aiBoard(): AIBoard {
   const wrap = document.createElement('div');
@@ -198,6 +197,19 @@ export function aiBoard(): AIBoard {
     s('line', { x1: 0, y1: -16, x2: 0, y2: -6, stroke: '#fff', 'stroke-width': 1.6 }),
     s('line', { x1: 0, y1: 6, x2: 0, y2: 16, stroke: '#fff', 'stroke-width': 1.6 }),
   );
+  // Steckende Pfeile hervorheben: dunkle Kontur + warmes Leuchten
+  svg.append(s('defs', undefined,
+    s('filter', { id: 'dart-pop', x: -0.6, y: -0.6, width: 2.2, height: 2.2 },
+      s('feMorphology', { in: 'SourceAlpha', operator: 'dilate', radius: 0.9, result: 'thick' }),
+      s('feFlood', { 'flood-color': '#000', 'flood-opacity': 0.85 }),
+      s('feComposite', { in2: 'thick', operator: 'in', result: 'outline' }),
+      s('feGaussianBlur', { in: 'SourceAlpha', stdDeviation: 3, result: 'blur' }),
+      s('feFlood', { 'flood-color': '#ffb020', 'flood-opacity': 0.75 }),
+      s('feComposite', { in2: 'blur', operator: 'in', result: 'glow' }),
+      s('feMerge', undefined, s('feMergeNode', { in: 'glow' }), s('feMergeNode', { in: 'outline' }), s('feMergeNode', { in: 'SourceGraphic' })),
+    ),
+  ));
+  darts.setAttribute('filter', 'url(#dart-pop)');
   svg.append(shadows, darts, trail, cross);
   const label = document.createElement('div');
   label.className = 'ai-board-label';
@@ -264,7 +276,8 @@ export function aiBoard(): AIBoard {
       const finalAngle = BASE_ANGLE + randomTilt(9) + randomTilt(tiltMax);
       const depth = 0.8 + Math.random() * 0.28;
       const p0 = { x: 30 + (Math.random() - 0.5) * 30, y: VIEW + 90 };
-      const c = { x: (p0.x + lx) / 2, y: Math.min(p0.y, ly) - 150 - Math.random() * 30 };
+      // flacher Bogen: Scheitel nur wenig über dem Ziel, damit der Pfeil nicht „absackt"
+      const c = { x: (p0.x + lx) / 2, y: Math.min(p0.y, ly) - 55 - Math.random() * 20 };
       const at = (t: number) => ({
         x: (1 - t) ** 2 * p0.x + 2 * (1 - t) * t * c.x + t * t * lx,
         y: (1 - t) ** 2 * p0.y + 2 * (1 - t) * t * c.y + t * t * ly,
@@ -273,17 +286,13 @@ export function aiBoard(): AIBoard {
       darts.append(dart);
       trail.setAttribute('opacity', '0.45');
       const trailPts: string[] = [];
-      await tween(tm.flight, (tRaw) => {
-        const t = tRaw;
+      // Neigung baut sich schon im Flug auf: Start leicht aufgestellt, gleichmäßig auf die Steckneigung
+      const startAngle = finalAngle + 18 + Math.random() * 10;
+      await tween(tm.flight, (t) => {
         const p = at(t);
-        // Tangente: Heck zeigt entgegen der Flugrichtung
-        const vx = 2 * (1 - t) * (c.x - p0.x) + 2 * t * (lx - c.x);
-        const vy = 2 * (1 - t) * (c.y - p0.y) + 2 * t * (ly - c.y);
-        const flyAngle = deg(Math.atan2(-vx, vy)); // dreht (0,−1) auf −v
-        const blend = Math.max(0, (t - 0.8) / 0.2);
-        const angle = flyAngle + (((finalAngle - flyAngle + 540) % 360) - 180) * blend;
-        const sc = DART_SCALE * (1 + 2.2 * (1 - t) ** 1.6);
-        const sy = sc * (1 + (depth - 1) * blend);
+        const angle = startAngle + (finalAngle - startAngle) * t;
+        const sc = DART_SCALE * (1 + 1.8 * (1 - t));
+        const sy = sc * (1 + (depth - 1) * t);
         dart.setAttribute('transform', `translate(${p.x.toFixed(2)} ${p.y.toFixed(2)}) rotate(${angle.toFixed(1)}) scale(${sc.toFixed(3)} ${sy.toFixed(3)})`);
         dart.setAttribute('opacity', String(Math.min(1, t * 4)));
         trailPts.push(`${p.x.toFixed(1)} ${p.y.toFixed(1)}`);

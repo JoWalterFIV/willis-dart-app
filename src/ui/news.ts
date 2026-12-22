@@ -7,6 +7,14 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '0.6.1',
+    date: '22.12.2026',
+    items: [
+      'KI-Pfeile fliegen schneller und in flacherem Bogen, die Neigung baut sich schon im Flug auf (kein „Absacken" mehr).',
+      'Steckende Pfeile heben sich ab: kräftigeres Orange, dunkle Kontur und leichtes Leuchten.',
+    ],
+  },
+  {
     version: '0.6.0',
     date: '22.12.2026',
     items: [
