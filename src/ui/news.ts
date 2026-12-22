@@ -7,6 +7,11 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.1.1',
+    date: '22.12.2026',
+    items: ['Natürlichere Beleuchtung: Lichtfleck oben links, Abdunklung nach unten rechts, LED-Ring ungleichmäßig hell.'],
+  },
+  {
     version: '1.1.0',
     date: '22.12.2026',
     items: ['Start-Animation: T20, T20 – und ein Bouncer 😅. Antippen überspringt sie, abschaltbar in den Einstellungen.'],

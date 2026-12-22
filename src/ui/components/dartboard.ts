@@ -58,6 +58,24 @@ function boardGroup(): SVGGElement {
       s('stop', { offset: '68%', 'stop-color': '#0e0e10' }),
       s('stop', { offset: '73%', 'stop-color': '#050505' }),
     ),
+    // ungleichmäßige Beleuchtung: warmer Lichtfleck oben links, Abdunklung nach unten rechts
+    s('radialGradient', { id: `${id}-light`, cx: 0.36, cy: 0.22, r: 0.75 },
+      s('stop', { offset: '0%', 'stop-color': '#fff6e0', 'stop-opacity': 0.2 }),
+      s('stop', { offset: '45%', 'stop-color': '#fff6e0', 'stop-opacity': 0.05 }),
+      s('stop', { offset: '100%', 'stop-color': '#fff6e0', 'stop-opacity': 0 }),
+    ),
+    s('radialGradient', { id: `${id}-shade`, cx: 0.72, cy: 0.85, r: 0.8 },
+      s('stop', { offset: '0%', 'stop-color': '#000', 'stop-opacity': 0.34 }),
+      s('stop', { offset: '55%', 'stop-color': '#000', 'stop-opacity': 0.12 }),
+      s('stop', { offset: '100%', 'stop-color': '#000', 'stop-opacity': 0 }),
+    ),
+    // LED-Ring: Helligkeit wandert um den Ring (oben links hell, unten rechts schwächer)
+    s('linearGradient', { id: `${id}-led`, x1: 0.1, y1: 0, x2: 0.9, y2: 1 },
+      s('stop', { offset: '0%', 'stop-color': '#ffffff', 'stop-opacity': 1 }),
+      s('stop', { offset: '45%', 'stop-color': '#eef3ff', 'stop-opacity': 0.75 }),
+      s('stop', { offset: '75%', 'stop-color': '#dfe7ff', 'stop-opacity': 0.4 }),
+      s('stop', { offset: '100%', 'stop-color': '#dfe7ff', 'stop-opacity': 0.6 }),
+    ),
     s('filter', { id: `${id}-glow`, x: -0.2, y: -0.2, width: 1.4, height: 1.4 },
       s('feGaussianBlur', { stdDeviation: 2.2 }),
     ),
@@ -69,8 +87,8 @@ function boardGroup(): SVGGElement {
     // Surround reicht über den Bildrand hinaus: ganze Fläche schwarz, darauf der Verlauf
     s('rect', { x: -VIEW, y: -VIEW - TOP_MARGIN, width: 2 * VIEW, height: 2 * VIEW + TOP_MARGIN, fill: '#050505' }),
     s('circle', { r: SURROUND_R, fill: `url(#${id}-sur)` }),
-    s('circle', { r: LED_R, fill: 'none', stroke: '#ffffff', 'stroke-width': 3, opacity: 0.55, filter: `url(#${id}-glow)` }),
-    s('circle', { r: LED_R, fill: 'none', stroke: '#f4f7ff', 'stroke-width': 1.1, opacity: 0.95 }),
+    s('circle', { r: LED_R, fill: 'none', stroke: `url(#${id}-led)`, 'stroke-width': 3.4, opacity: 0.6, filter: `url(#${id}-glow)` }),
+    s('circle', { r: LED_R, fill: 'none', stroke: `url(#${id}-led)`, 'stroke-width': 1.1, opacity: 0.95 }),
     s('circle', { r: BOARD_R, fill: COLORS.outer }),
   );
   // Segmente
@@ -116,6 +134,11 @@ function boardGroup(): SVGGElement {
   const tp = s('textPath', { href: `#${id}-brand`, startOffset: '50%', 'text-anchor': 'middle' }, 'WILLIMAU');
   brand.append(tp);
   g.append(brand);
+  // Licht und Schatten über Board und Surround-Innenkante
+  g.append(
+    s('circle', { r: LED_R - 2, fill: `url(#${id}-light)`, 'pointer-events': 'none' }),
+    s('circle', { r: LED_R - 2, fill: `url(#${id}-shade)`, 'pointer-events': 'none' }),
+  );
   return g;
 }
 
