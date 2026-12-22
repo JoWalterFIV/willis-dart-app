@@ -9,7 +9,7 @@ import { drCurrentTarget, DR_ROUNDS, DR_TARGETS, type DoubleRoundState, type Dou
 import { bobsCurrentTarget, type Bobs27State } from '../../core/bobs27';
 import { CRICKET_FIELDS, cricketMPR, isDead, markSymbol, type CricketEvent, type CricketState } from '../../core/cricket';
 import { aiCricketShot } from '../../core/cricketAI';
-import { aiDoubleShot, aiX01Shot, visitForm, type Shot } from '../../core/ai';
+import { AI_PROFILES, aiDoubleShot, aiX01Shot, visitForm, type Shot } from '../../core/ai';
 import { adaptiveKey, adaptiveLevel, adaptiveOf, legWinners } from '../../core/adaptive';
 import { cricketKeypad, keypad, visitPad } from '../components/keypad';
 import { aiBoard, type AIBoard } from '../components/dartboard';
@@ -199,7 +199,7 @@ export async function gameScreen(root: HTMLElement, params: string[]) {
       ev = { type: 'dart', hit: r.hit, dart: r.dart };
     }
     if (aiView) {
-      await aiView.throwDart(shot);
+      await aiView.throwDart(shot, AI_PROFILES[lvl].tilt);
       if (run !== aiRun || disposed) return;
     }
     await apply(ev, { silent: true, ai: true });

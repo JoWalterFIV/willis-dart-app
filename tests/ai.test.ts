@@ -19,15 +19,26 @@ describe('KI-Zielwahl', () => {
     expect(chooseX01Target(501, 3, 'double', false).ring).toBe('D');
   });
 
-  it('Starke Stufen wählen immer optimal, schwache nicht immer', () => {
-    const rng = seededRng(3);
-    for (let i = 0; i < 200; i++) expect(dartLabel(chooseX01TargetForLevel(501, 3, 'double', true, 8, rng))).toBe('T20');
-    let wrong = 0;
-    for (let i = 0; i < 1000; i++) if (dartLabel(chooseX01TargetForLevel(501, 3, 'double', true, 1, rng)) !== 'T20') wrong++;
-    expect(wrong).toBeGreaterThan(200);
-    expect(wrong).toBeLessThan(400);
-    // Auf dem Doppel wirft auch Stufe 1 aufs Doppel
-    for (let i = 0; i < 100; i++) expect(dartLabel(chooseX01TargetForLevel(32, 3, 'double', true, 1, rng))).toBe('D16');
+  it('Starke Stufen spielen Profi-Wege', () => {
+    expect(dartLabel(chooseX01TargetForLevel(501, 3, 'double', true, 8))).toBe('T20');
+    expect(dartLabel(chooseX01TargetForLevel(170, 3, 'double', true, 8))).toBe('T20');
+    expect(dartLabel(chooseX01TargetForLevel(50, 1, 'double', true, 8))).toBe('Bull');
+  });
+
+  it('Schwache Stufen spielen Kneipen-Logik: auf die 20, einfache Singles auf geraden Rest, kein Bull-Finish', () => {
+    const lab = (rem: number, lvl: AILevel = 1) => dartLabel(chooseX01TargetForLevel(rem, 3, 'double', true, lvl));
+    expect(lab(501)).toBe('20'); // dicke Single-20
+    expect(lab(501, 3)).toBe('T20'); // Kneipe zielt aufs Triple
+    expect(lab(170)).toBe('20'); // kein T20-T20-Bull
+    expect(lab(61)).toBe('20');
+    expect(lab(60)).toBe('20'); // 60 → 40
+    expect(lab(57)).toBe('17'); // 57 → 40
+    expect(lab(50)).toBe('10'); // kein Bull: 50 → 40
+    expect(lab(37)).toBe('5'); // ungerade → 32
+    expect(lab(32)).toBe('D16');
+    expect(lab(3)).toBe('1'); // → D1
+    // deterministisch: gleicher Rest, gleiches Ziel
+    expect(new Set(Array.from({ length: 20 }, () => lab(45))).size).toBe(1);
   });
 
   it('Formfaktor pro Aufnahme: deterministisch, um 1 streuend', () => {

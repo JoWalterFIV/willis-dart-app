@@ -1,7 +1,7 @@
 // KI-Gegner: Zielwahl + normalverteilte Streuung (x/y getrennt) auf echter Board-Geometrie
 import { type AILevel, AI_LEVELS, type Dart, dartValue, type DoubleTarget, doubleTargetDart, hitsDoubleTarget, S, T, SB, DB, D } from './dart';
 import { aimPoint, segmentAt } from './board';
-import { checkoutRoute, isOneDartFinish, type OutMode } from './checkout';
+import { checkoutRoute, type OutMode } from './checkout';
 import { applyX01, initX01, DEFAULT_X01, type X01State } from './x01';
 
 export type Rng = () => number;
@@ -18,10 +18,15 @@ export interface AIProfile {
   sigma: number;
   /** Streuung im Cricket (gleiches Modell, separat auf die Ziel-MPR kalibriert). */
   cricketSigma: number;
-  /** Wahrscheinlichkeit, beim Scoring auf ein „falsches" Ziel zu werfen. */
-  wrongTarget: number;
-  /** Wahrscheinlichkeit, im Finish/Setup nicht den optimalen Weg zu wählen. */
-  subOptimal: number;
+  /**
+   * Spielweise im X01: 'pro' = optimale Checkout-Wege und Stellwürfe;
+   * 'beginner' = Kneipen-Logik (auf die 20, ab ~60 Rest einfache Singles auf einen geraden Rest, kein Bull-Finish).
+   */
+  style: 'pro' | 'beginner';
+  /** Scoring-Ziel bei style 'beginner': dicke Single-20 oder Triple-20. */
+  scoring: 'S20' | 'T20';
+  /** Seitliche Neigung der steckenden Pfeile (max. Grad) – Wurfbild für die Animation. */
+  tilt: number;
   /** Wahrscheinlichkeit, im Cricket die Strategie zu ignorieren (zufällige Feldwahl). */
   randomField: number;
 }
@@ -33,16 +38,16 @@ export const FORM_SPREAD = 0.12;
 
 // prettier-ignore
 export const AI_PROFILES: Record<AILevel, AIProfile> = {
-  1:  { name: 'Anfänger',       targetAverage: 15,  targetDoubleRate: 0.03, targetDartsPerLeg: 100, targetMPR: 0.4, sigma: 48.4, cricketSigma: 74.2, wrongTarget: 0.30, subOptimal: 0.40, randomField: 0.3 },
-  2:  { name: 'Gelegenheit',    targetAverage: 20,  targetDoubleRate: 0.04, targetDartsPerLeg: 75,  targetMPR: 0.6, sigma: 38.4, cricketSigma: 50.2, wrongTarget: 0.20, subOptimal: 0.30, randomField: 0.3 },
-  3:  { name: 'Kneipe',         targetAverage: 26,  targetDoubleRate: 0.06, targetDartsPerLeg: 58,  targetMPR: 0.9, sigma: 29.9, cricketSigma: 34.2, wrongTarget: 0.10, subOptimal: 0.20, randomField: 0.3 },
-  4:  { name: 'Hobby',          targetAverage: 33,  targetDoubleRate: 0.09, targetDartsPerLeg: 46,  targetMPR: 1.2, sigma: 23.4, cricketSigma: 27.9, wrongTarget: 0,    subOptimal: 0,    randomField: 0.1 },
-  5:  { name: 'Vereinsneuling', targetAverage: 40,  targetDoubleRate: 0.13, targetDartsPerLeg: 38,  targetMPR: 1.5, sigma: 19.0, cricketSigma: 23.3, wrongTarget: 0,    subOptimal: 0,    randomField: 0.05 },
-  6:  { name: 'Vereinsspieler', targetAverage: 50,  targetDoubleRate: 0.18, targetDartsPerLeg: 30,  targetMPR: 1.9, sigma: 14.9, cricketSigma: 18.6, wrongTarget: 0,    subOptimal: 0,    randomField: 0 },
-  7:  { name: 'Liga',           targetAverage: 60,  targetDoubleRate: 0.23, targetDartsPerLeg: 25,  targetMPR: 2.3, sigma: 12.1, cricketSigma: 15.8, wrongTarget: 0,    subOptimal: 0,    randomField: 0 },
-  8:  { name: 'Stark',          targetAverage: 70,  targetDoubleRate: 0.28, targetDartsPerLeg: 21,  targetMPR: 2.7, sigma: 9.9, cricketSigma: 13.8,  wrongTarget: 0,    subOptimal: 0,    randomField: 0 },
-  9:  { name: 'Sehr stark',     targetAverage: 85,  targetDoubleRate: 0.35, targetDartsPerLeg: 18,  targetMPR: 3.1, sigma: 7.3, cricketSigma: 12.0,  wrongTarget: 0,    subOptimal: 0,    randomField: 0 },
-  10: { name: 'Profi',          targetAverage: 100, targetDoubleRate: 0.42, targetDartsPerLeg: 15,  targetMPR: 3.5, sigma: 5.5, cricketSigma: 10.2,  wrongTarget: 0,    subOptimal: 0,    randomField: 0 },
+  1:  { name: 'Anfänger', targetAverage: 15, targetDoubleRate: 0.03, targetDartsPerLeg: 100, targetMPR: 0.4, sigma: 47.7, cricketSigma: 74.2, style: 'beginner', scoring: 'S20', tilt: 36, randomField: 0.3 },
+  2:  { name: 'Gelegenheit', targetAverage: 20, targetDoubleRate: 0.04, targetDartsPerLeg: 75, targetMPR: 0.6, sigma: 36.3, cricketSigma: 50.2, style: 'beginner', scoring: 'S20', tilt: 30, randomField: 0.3 },
+  3:  { name: 'Kneipe', targetAverage: 26, targetDoubleRate: 0.06, targetDartsPerLeg: 58, targetMPR: 0.9, sigma: 30.5, cricketSigma: 34.2, style: 'beginner', scoring: 'T20', tilt: 24, randomField: 0.3 },
+  4:  { name: 'Hobby', targetAverage: 33, targetDoubleRate: 0.09, targetDartsPerLeg: 46, targetMPR: 1.2, sigma: 23.4, cricketSigma: 27.9, style: 'pro', scoring: 'T20', tilt: 18, randomField: 0.1 },
+  5:  { name: 'Vereinsneuling', targetAverage: 40, targetDoubleRate: 0.13, targetDartsPerLeg: 38, targetMPR: 1.5, sigma: 19.0, cricketSigma: 23.3, style: 'pro', scoring: 'T20', tilt: 14, randomField: 0.05 },
+  6:  { name: 'Vereinsspieler', targetAverage: 50, targetDoubleRate: 0.18, targetDartsPerLeg: 30, targetMPR: 1.9, sigma: 14.9, cricketSigma: 18.6, style: 'pro', scoring: 'T20', tilt: 11, randomField: 0 },
+  7:  { name: 'Liga', targetAverage: 60, targetDoubleRate: 0.23, targetDartsPerLeg: 25, targetMPR: 2.3, sigma: 12.1, cricketSigma: 15.8, style: 'pro', scoring: 'T20', tilt: 8, randomField: 0 },
+  8:  { name: 'Stark', targetAverage: 70, targetDoubleRate: 0.28, targetDartsPerLeg: 21, targetMPR: 2.7, sigma: 9.9, cricketSigma: 13.8, style: 'pro', scoring: 'T20', tilt: 6, randomField: 0 },
+  9:  { name: 'Sehr stark', targetAverage: 85, targetDoubleRate: 0.35, targetDartsPerLeg: 18, targetMPR: 3.1, sigma: 7.3, cricketSigma: 12.0, style: 'pro', scoring: 'T20', tilt: 5, randomField: 0 },
+  10: { name: 'Profi', targetAverage: 100, targetDoubleRate: 0.42, targetDartsPerLeg: 15, targetMPR: 3.5, sigma: 5.5, cricketSigma: 10.2, style: 'pro', scoring: 'T20', tilt: 3, randomField: 0 },
 };
 
 /** Abbildung der alten Skala (1–5, Ø 30/45/60/75/90) auf die neue. */
@@ -183,33 +188,36 @@ export function chooseX01Target(rem: number, dartsLeft: number, mode: OutMode, i
   return best;
 }
 
-const WRONG_SCORING: Dart[] = [S(20), S(19), S(18), T(19), S(5), S(1)];
+/** Bevorzugte Reste eines Kneipenspielers (gerade, bekannte Doppel). */
+const BEGINNER_LEAVES = [40, 32, 20, 36, 24, 16, 8, 12, 4, 2];
 
-/** Naiver Finish-Versuch eines schwachen Spielers: grob „irgendwas Großes" oder direkt aufs Doppel. */
-function naiveFinishTarget(rem: number, mode: OutMode, rng: Rng): Dart {
-  if (mode !== 'single' && rem <= 40 && rem % 2 === 0) return D(rem / 2);
-  if (rem === 50) return DB;
-  if (rem > 60) return S(20);
-  // „irgendeine" Zahl werfen, ohne auf den Rest zu achten
-  return S(1 + Math.floor(rng() * 20));
+/**
+ * Kneipen-Logik: auf die 20, ab ~60 Rest gerade/Doppel; kein Bull-Finish, keine Stellwürfe auf Triples.
+ * Deterministisch, damit das Zielen nachvollziehbar wirkt.
+ */
+export function chooseBeginnerTarget(rem: number, mode: OutMode, scoring: 'S20' | 'T20'): Dart {
+  const score = scoring === 'S20' ? S(20) : T(20);
+  if (mode === 'single') return rem <= 20 ? S(rem) : score;
+  if (rem > 60) return score;
+  if (rem <= 40 && rem % 2 === 0) return D(rem / 2);
+  for (const leave of BEGINNER_LEAVES) {
+    const single = rem - leave;
+    if (single >= 1 && single <= 20) return S(single);
+  }
+  return S(1);
 }
 
-/** Zielwahl im X01 je Stufe (schwache Stufen entscheiden nicht immer optimal). */
-export function chooseX01TargetForLevel(rem: number, dartsLeft: number, mode: OutMode, isIn: boolean, level: AILevel, rng: Rng): Dart {
+/** Zielwahl im X01 je Stufe. */
+export function chooseX01TargetForLevel(rem: number, dartsLeft: number, mode: OutMode, isIn: boolean, level: AILevel): Dart {
   const prof = AI_PROFILES[level];
   if (!isIn) return D(20);
-  const optimal = chooseX01Target(rem, dartsLeft, mode, isIn);
-  if (rem > 170) {
-    if (prof.wrongTarget > 0 && rng() < prof.wrongTarget) return WRONG_SCORING[Math.floor(rng() * WRONG_SCORING.length)];
-    return optimal;
-  }
-  if (prof.subOptimal > 0 && !isOneDartFinish(rem, mode) && rng() < prof.subOptimal) return naiveFinishTarget(rem, mode, rng);
-  return optimal;
+  if (prof.style === 'beginner') return chooseBeginnerTarget(rem, mode, prof.scoring);
+  return chooseX01Target(rem, dartsLeft, mode, isIn);
 }
 
 export function aiX01Shot(s: X01State, level: AILevel, rng: Rng = Math.random, form = 1): Shot {
   const p = s.players[s.current];
-  const target = chooseX01TargetForLevel(p.remaining, 3 - s.visitDarts.length, s.settings.outMode, p.isIn, level, rng);
+  const target = chooseX01TargetForLevel(p.remaining, 3 - s.visitDarts.length, s.settings.outMode, p.isIn, level);
   return throwShot(target, levelSigma(level, form), rng);
 }
 
@@ -237,8 +245,7 @@ export interface X01SimResult {
 /** Simuliert Einzelspieler-Legs 501 Double-Out mit dem vollen Stufen-Verhalten. */
 export function simulateLevel(level: AILevel, legs: number, rng: Rng, sigmaOverride?: number): X01SimResult {
   let pts = 0, darts = 0, attempts = 0, checkouts = 0;
-  const prof = AI_PROFILES[level];
-  const sigma = sigmaOverride ?? prof.sigma;
+  const sigma = sigmaOverride ?? AI_PROFILES[level].sigma;
   for (let l = 0; l < legs; l++) {
     const s = initX01({ ...DEFAULT_X01 }, ['ai']);
     let guard = 0;
@@ -250,7 +257,7 @@ export function simulateLevel(level: AILevel, legs: number, rng: Rng, sigmaOverr
         form = drawForm(rng);
       }
       const p = s.players[0];
-      const target = chooseX01TargetForLevel(p.remaining, 3 - s.visitDarts.length, 'double', p.isIn, level, rng);
+      const target = chooseX01TargetForLevel(p.remaining, 3 - s.visitDarts.length, 'double', p.isIn, level);
       applyX01(s, { type: 'dart', dart: throwAt(target, sigma * form, rng) });
     }
     for (const t of s.turns) {

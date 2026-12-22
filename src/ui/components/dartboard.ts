@@ -53,8 +53,8 @@ export const THROW_TIMING: Record<ThrowSpeed, { aim: number; flight: number; hol
 
 export interface AIBoard {
   el: HTMLElement;
-  /** Animiert einen Wurf bis zum Einschlag. */
-  throwDart(shot: Shot): Promise<void>;
+  /** Animiert einen Wurf bis zum Einschlag; tiltMax = maximale seitliche Neigung (Grad, je nach Spielstärke). */
+  throwDart(shot: Shot, tiltMax?: number): Promise<void>;
   /** Pfeile ziehen (ausblenden). */
   pullOut(): Promise<void>;
   /** Wurde per Tipp vorgespult? */
@@ -62,6 +62,37 @@ export interface AIBoard {
   /** Abbrechen (Undo, Bildschirm verlassen). */
   cancel(): void;
 }
+
+/**
+ * Steckender Pfeil, leicht von oben gesehen: Spitze im Brett (Ursprung), Barrel/Schaft/Flight ragen nach oben
+ * aus dem Brett; dazu ein Schatten auf dem Board. tilt = seitliche Neigung (Grad), len = Verkürzung 0.8–1.
+ */
+function dartSprite(tilt: number, len: number): SVGGElement {
+  const L = (v: number) => (v * len).toFixed(2);
+  return s('g', { transform: `rotate(${tilt.toFixed(1)})` },
+    // Schatten (leicht versetzt nach unten rechts, auf dem Brett)
+    s('line', { x1: 0, y1: 0, x2: (5 * len).toFixed(2), y2: L(-26), stroke: '#000', 'stroke-width': 3.2, opacity: 0.35, 'stroke-linecap': 'round' }),
+    // Barrel (Metall)
+    s('line', { x1: 0, y1: -1, x2: 0, y2: L(-15), stroke: '#2b2f36', 'stroke-width': 4.2, 'stroke-linecap': 'round' }),
+    s('line', { x1: 0, y1: -1, x2: 0, y2: L(-15), stroke: '#c9ced6', 'stroke-width': 2.6, 'stroke-linecap': 'round' }),
+    // Schaft
+    s('line', { x1: 0, y1: L(-15), x2: 0, y2: L(-27), stroke: '#1d1f24', 'stroke-width': 1.8 }),
+    // Flight (Drachenform, von schräg oben gesehen)
+    s('path', { d: `M 0 ${L(-25)} L ${(-6.5 * len).toFixed(2)} ${L(-33)} L 0 ${L(-41)} L ${(6.5 * len).toFixed(2)} ${L(-33)} Z`, fill: 'var(--accent)', stroke: '#000', 'stroke-width': 0.7, opacity: 0.95 }),
+    s('line', { x1: 0, y1: L(-25), x2: 0, y2: L(-41), stroke: '#000', 'stroke-width': 0.6, opacity: 0.6 }),
+    // Einstichpunkt
+    s('circle', { r: 1.1, fill: '#111' }),
+  );
+}
+
+/** Zufällige Neigung: meist moderat, gelegentlich bis zum Maximum. */
+function randomTilt(max: number): number {
+  const u = (Math.random() + Math.random() + Math.random()) / 3; // ~glockenförmig 0..1
+  return (u * 2 - 1) * max * 1.4;
+}
+
+/** Größe des steckenden Pfeils (1 = ca. 41 mm sichtbare Länge). */
+const DART_SCALE = 1.6;
 
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
 
@@ -116,7 +147,7 @@ export function aiBoard(): AIBoard {
     el: wrap,
     skipped: () => skip,
     cancel: () => { cancelled = true; },
-    async throwDart(shot: Shot) {
+    async throwDart(shot: Shot, tiltMax = 10) {
       if (cancelled) return;
       const tm = THROW_TIMING[skip ? 'fast' : 'realistic'];
       // 1. Zielen: Fadenkreuz gleitet zum Zielpunkt, leichtes Zittern
@@ -141,17 +172,12 @@ export function aiBoard(): AIBoard {
         lx = (lx / r) * (VIEW - 8);
         ly = (ly / r) * (VIEW - 8);
       }
-      const rot = Math.round(Math.random() * 90);
-      const dart = s('g', { class: 'ai-dart', transform: `translate(${lx.toFixed(2)} ${ly.toFixed(2)}) scale(3)`, opacity: 0 },
-        s('g', { transform: `rotate(${rot})` },
-          s('line', { x1: -6, y1: -6, x2: 6, y2: 6, stroke: 'var(--accent)', 'stroke-width': 2.4, 'stroke-linecap': 'round' }),
-          s('line', { x1: -6, y1: 6, x2: 6, y2: -6, stroke: 'var(--accent)', 'stroke-width': 2.4, 'stroke-linecap': 'round' }),
-        ),
-        s('circle', { r: 2.4, fill: '#e6e6e6', stroke: '#000', 'stroke-width': 0.8 }),
-      );
+      const tilt = Math.max(-tiltMax, Math.min(tiltMax, randomTilt(tiltMax)));
+      const len = 0.82 + Math.random() * 0.18;
+      const dart = s('g', { class: 'ai-dart', transform: `translate(${lx.toFixed(2)} ${ly.toFixed(2)}) scale(${DART_SCALE * 2.2})`, opacity: 0 }, dartSprite(tilt, len));
       darts.append(dart);
       await tween(tm.flight, (t) => {
-        const sc = 3 - 2 * t * t;
+        const sc = DART_SCALE * (2.2 - 1.2 * t * t);
         dart.setAttribute('transform', `translate(${lx.toFixed(2)} ${ly.toFixed(2)}) scale(${sc.toFixed(3)})`);
         dart.setAttribute('opacity', String(Math.min(1, t * 2.5)));
       });

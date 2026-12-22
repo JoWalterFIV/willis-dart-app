@@ -7,6 +7,15 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '0.5.0',
+    date: '22.12.2026',
+    items: [
+      'Steckende Pfeile realistischer: schräg von oben gesehen, mit Schatten.',
+      'Wurfbild je nach Spielstärke: Profis stecken gerade und eng, Anfänger kreuz und quer.',
+      'Schwache KI (Stufe 1–3) spielt wie in der Kneipe: auf die 20, ab ca. 60 Rest einfache Singles auf einen geraden Rest, kein Bull-Finish. Keine zufälligen Ziele mehr.',
+    ],
+  },
+  {
     version: '0.4.0',
     date: '22.12.2026',
     items: [

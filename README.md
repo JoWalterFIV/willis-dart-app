@@ -48,7 +48,7 @@ Spiele werden ereignisbasiert (pfeilgenau) gespeichert; der Spielstand wird jewe
 
 ### KI-Kalibrierung
 
-Die KI zielt auf echte Board-Koordinaten (mm) und streut normalverteilt, vertikal 20 % stärker als horizontal; pro Aufnahme schwankt die Form leicht (σ × e^N(0; 0,12)). Schwache Stufen (1–3) werfen beim Scoring öfter auf falsche Ziele und wählen im Finish nicht immer den besten Weg. Im Cricket nutzt die KI dasselbe Modell mit eigenem, auf die Ziel-MPR (0,4 bis 3,5) kalibriertem σ (`cricketSigma`). σ je Stufe steht in `AI_PROFILES` (`src/core/ai.ts`) und ist per Simulation (501 Double-Out) auf die Ziel-Averages kalibriert; `tests/ai.test.ts` prüft jede Stufe (±10 %, fester Seed) und die strenge Reihenfolge.
+Die KI zielt auf echte Board-Koordinaten (mm) und streut normalverteilt, vertikal 20 % stärker als horizontal; pro Aufnahme schwankt die Form leicht (σ × e^N(0; 0,12)). Stufe 1–3 spielen mit Kneipen-Logik (auf die 20, ab ca. 60 Rest einfache Singles auf einen geraden Rest, kein Bull-Finish), ab Stufe 4 mit Profi-Checkout-Wegen und Stellwürfen. Im Cricket nutzt die KI dasselbe Modell mit eigenem, auf die Ziel-MPR (0,4 bis 3,5) kalibriertem σ (`cricketSigma`). σ je Stufe steht in `AI_PROFILES` (`src/core/ai.ts`) und ist per Simulation (501 Double-Out) auf die Ziel-Averages kalibriert; `tests/ai.test.ts` prüft jede Stufe (±10 %, fester Seed) und die strenge Reihenfolge.
 
 ### Datenbank-Schema
 
