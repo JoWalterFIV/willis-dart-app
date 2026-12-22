@@ -180,8 +180,16 @@ function renderDart(g: SVGGElement, pose: DartPose) {
     const w = 6.6 * a.s;
     knurl.push(s('line', { x1: fmt2(a.x), y1: fmt2(a.y), x2: fmt2(b.x), y2: fmt2(b.y), stroke: '#6f757e', 'stroke-width': fmt2(w), 'stroke-linecap': 'butt', opacity: 0.55 }));
   }
+  // Stahlspitze: dünner, spitz zulaufender Keil (vorn ~0, am Barrel ~2 mm)
+  const t0 = P(at(0)), t1 = P(at(DART.tipEnd));
+  const dx = t1.x - t0.x, dy = t1.y - t0.y, dl = Math.hypot(dx, dy) || 1;
+  const nx = -dy / dl, ny = dx / dl, hw = 1.0 * t1.s;
+  const tipPoly = s('path', {
+    d: `M ${fmt2(t0.x)} ${fmt2(t0.y)} L ${fmt2(t1.x + nx * hw)} ${fmt2(t1.y + ny * hw)} L ${fmt2(t1.x - nx * hw)} ${fmt2(t1.y - ny * hw)} Z`,
+    fill: '#e4e8ee', stroke: '#4a4f57', 'stroke-width': 0.35, 'stroke-linejoin': 'round',
+  });
   const body = [
-    ...seg(0, DART.tipEnd, 2.0, '#e9edf2', '#3b4048'), // Stahlspitze
+    tipPoly,
     ...seg(DART.tipEnd, DART.barrelEnd, 6.6, '#bcc2ca'), // Barrel
     ...knurl,
     ...seg(DART.barrelEnd, DART.shaftEnd, 4.2, '#2a2d33', '#111'), // Schaft

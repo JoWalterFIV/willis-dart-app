@@ -86,6 +86,12 @@ export function tipAt(th: Throw3D, t: number): Vec3 {
   };
 }
 
+/** Heck-Richtung entgegen der Flugrichtung zum Zeitpunkt t (numerisch). */
+function tailDir(th: Throw3D, t: number): Vec3 {
+  const a = tipAt(th, Math.max(0, t - 0.01)), b = tipAt(th, Math.min(1, t + 0.01));
+  return norm({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
+}
+
 const oscAt = (o: Osc, damp: number, t: number) => o.amp * Math.exp(-damp * t) * Math.cos(o.omega * t + o.phase);
 const rad = (d: number) => (d * Math.PI) / 180;
 
@@ -101,9 +107,10 @@ export interface DartPose {
 /** Lage des Pfeils zum Zeitpunkt t. */
 export function poseAt(th: Throw3D, t: number): DartPose {
   const tip = tipAt(th, t);
-  // Flugrichtung (numerisch); Heck zeigt entgegen
-  const a = tipAt(th, Math.max(0, t - 0.01)), b = tipAt(th, Math.min(1, t + 0.01));
-  const u0 = norm({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
+  // Grundlage: von der Abwurf- in die Einschlagsrichtung, sanft auslaufend (keine Restdrehung beim Einschlag).
+  // Die Lage folgt der Bahn nicht sklavisch – der Pfeil wird am Ende nicht „herumgezogen".
+  const k = 1 - (1 - t) ** 2;
+  const u0 = norm(add(mul(tailDir(th, 0), 1 - k), mul(tailDir(th, 1), k)));
   const side = norm(cross({ x: 0, y: -1, z: 0 }, u0)); // horizontal, quer zur Flugrichtung
   const up = norm(cross(u0, side));
   const yaw = rad(th.eqYaw + oscAt(th.yaw, th.damp, t));

@@ -66,14 +66,16 @@ describe('3D-Pfeil: Wurfbild und Schwingung', () => {
       const a = project(p.tip), b = project(vec.add(p.tip, vec.mul(p.u, 140)));
       return { x: b.x - a.x, y: b.y - a.y };
     };
-    const jump = (lvlTilt: number) => {
+    // Drehung = Bewegung des Hecks quer zur Pfeilrichtung (Längenänderung ist nur Perspektive beim Annähern)
+    const turn = (lvlTilt: number) => {
       const th = makeThrow({ x: (rng() - 0.5) * 300, y: (rng() - 0.5) * 300 }, lvlTilt, rng);
       const a = tailOffset(1, th), b = tailOffset(1 - dt, th);
-      return Math.hypot(a.x - b.x, a.y - b.y);
+      const la = Math.hypot(a.x, a.y);
+      return Math.abs((b.x - a.x) * (-a.y / la) + (b.y - a.y) * (a.x / la));
     };
     for (let i = 0; i < 200; i++) {
-      expect(jump(3)).toBeLessThan(13); // Profi (Rest kommt vom Bogen der Flugbahn)
-      expect(jump(36)).toBeLessThan(17); // Anfänger eiert noch etwas – nach dem Abwurf sind es ca. 50 mm pro Bild
+      expect(turn(3)).toBeLessThan(4); // Profi: praktisch ruhig
+      expect(turn(36)).toBeLessThan(9); // Anfänger eiert noch etwas
     }
   });
 

@@ -7,6 +7,14 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '0.7.1',
+    date: '22.12.2026',
+    items: [
+      'Schlankere Stahlspitzen (laufen spitz zu).',
+      'Kein „Abknicken" mehr beim Einschlag: Die Lage des Pfeils läuft sanft in die Einschlagsrichtung aus.',
+    ],
+  },
+  {
     version: '0.7.0',
     date: '22.12.2026',
     items: [
