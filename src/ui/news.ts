@@ -7,6 +7,15 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '0.6.2',
+    date: '22.12.2026',
+    items: [
+      'Realistische Fluglage: Der Wurf gibt dem Pfeil einen Drehimpuls, die Flights bremsen ihn, er schwingt über. Die Neigung im Board ergibt sich daraus und ist bei jedem Pfeil anders.',
+      'Unsaubere Werfer (schwache Stufen) eiern stärker, Profis fliegen ruhiger.',
+      'Perspektive: Pfeile stehen je nach Landepunkt unterschiedlich. Pfeile am oberen Rand überdecken keine Knöpfe mehr.',
+    ],
+  },
+  {
     version: '0.6.1',
     date: '22.12.2026',
     items: [

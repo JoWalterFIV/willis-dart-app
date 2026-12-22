@@ -5,6 +5,7 @@ import { BOARD_ORDER, R } from '../../core/board';
 import { dartLabel } from '../../core/dart';
 import type { Shot } from '../../core/ai';
 import { plop } from '../haptics';
+import { makeWobble, wobbleAngle, wobbleDepth } from './dartPhysics';
 
 /** Maße (mm): Spielfeld bis R.doubleOuter (170), Zahlenring, Board-Rand, Surround. */
 const NUM_R = 196; // Zahlen
@@ -12,6 +13,7 @@ const RING_R = 208; // weißer Ring außen um die Zahlen
 const BOARD_R = 213; // Rand des Sisal-Boards
 const SURROUND_R = 244; // Auffangring
 const VIEW = 248; // viewBox -248..248
+const TOP_MARGIN = 60;
 
 const COLORS = {
   black: '#1b1b1c',
@@ -117,7 +119,7 @@ export type ThrowSpeed = 'realistic' | 'fast';
 
 /** Zeitplan je Pfeil (ms); dazu kommt die Pause zwischen den Pfeilen im Spiel-Screen. */
 export const THROW_TIMING: Record<ThrowSpeed, { aim: number; flight: number; hold: number }> = {
-  realistic: { aim: 1150, flight: 260, hold: 450 },
+  realistic: { aim: 1100, flight: 320, hold: 450 },
   fast: { aim: 140, flight: 120, hold: 80 },
 };
 
@@ -133,8 +135,6 @@ export interface AIBoard {
   cancel(): void;
 }
 
-/** Grundausrichtung steckender Pfeile: Heck nach oben rechts (Blick leicht von rechts oben, wie auf dem Foto). */
-const BASE_ANGLE = 38;
 /** Größe des Pfeils (1 = ca. 60 mm sichtbare Länge). */
 const DART_SCALE = 1.12;
 
@@ -171,21 +171,17 @@ function dartShadow(angle: number): SVGGElement {
   );
 }
 
-/** Zufällige Neigung: meist moderat, gelegentlich bis zum Maximum. */
-function randomTilt(max: number): number {
-  const u = (Math.random() + Math.random() + Math.random()) / 3; // ~glockenförmig 0..1
-  return Math.max(-max, Math.min(max, (u * 2 - 1) * max * 1.4));
-}
-
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
 
 export function aiBoard(): AIBoard {
   const wrap = document.createElement('div');
   wrap.className = 'board-wrap ai-board';
+  wrap.style.aspectRatio = `${2 * VIEW} / ${2 * VIEW + TOP_MARGIN}`;
   wrap.setAttribute('role', 'img');
   wrap.setAttribute('aria-label', 'KI wirft – antippen zum Vorspulen');
   wrap.dataset.haptic = 'off';
-  const svg = s('svg', { class: 'board', viewBox: `${-VIEW} ${-VIEW} ${2 * VIEW} ${2 * VIEW}` });
+  // oben Platz für Pfeile, die am oberen Rand stecken (Heck ragt nach oben)
+  const svg = s('svg', { class: 'board', viewBox: `${-VIEW} ${-VIEW - TOP_MARGIN} ${2 * VIEW} ${2 * VIEW + TOP_MARGIN}` });
   svg.append(boardGroup());
   const shadows = s('g');
   const darts = s('g');
@@ -271,10 +267,11 @@ export function aiBoard(): AIBoard {
         lx = (lx / r) * (SURROUND_R - 6);
         ly = (ly / r) * (SURROUND_R - 6);
       }
-      // Jeder Pfeil steckt anders: Grundstreuung für alle (±~9°) plus stufenabhängige Neigung,
-      // dazu eine eigene Steckneigung (steiler = kürzer wirkend).
-      const finalAngle = BASE_ANGLE + randomTilt(9) + randomTilt(tiltMax);
-      const depth = 0.8 + Math.random() * 0.28;
+      // Fluglage: Drehimpuls aus dem Wurf, gedämpft durch die Flights, mit Überschwingen.
+      // Die Neigung im Board ist der Zustand im Moment des Einschlags.
+      const wob = makeWobble(lx, ly, tiltMax);
+      const finalAngle = wobbleAngle(wob, 1);
+      const depth = wobbleDepth(wob, 1);
       const p0 = { x: 30 + (Math.random() - 0.5) * 30, y: VIEW + 90 };
       // flacher Bogen: Scheitel nur wenig über dem Ziel, damit der Pfeil nicht „absackt"
       const c = { x: (p0.x + lx) / 2, y: Math.min(p0.y, ly) - 55 - Math.random() * 20 };
@@ -286,13 +283,11 @@ export function aiBoard(): AIBoard {
       darts.append(dart);
       trail.setAttribute('opacity', '0.45');
       const trailPts: string[] = [];
-      // Neigung baut sich schon im Flug auf: Start leicht aufgestellt, gleichmäßig auf die Steckneigung
-      const startAngle = finalAngle + 18 + Math.random() * 10;
       await tween(tm.flight, (t) => {
         const p = at(t);
-        const angle = startAngle + (finalAngle - startAngle) * t;
+        const angle = wobbleAngle(wob, t);
         const sc = DART_SCALE * (1 + 1.8 * (1 - t));
-        const sy = sc * (1 + (depth - 1) * t);
+        const sy = sc * wobbleDepth(wob, t);
         dart.setAttribute('transform', `translate(${p.x.toFixed(2)} ${p.y.toFixed(2)}) rotate(${angle.toFixed(1)}) scale(${sc.toFixed(3)} ${sy.toFixed(3)})`);
         dart.setAttribute('opacity', String(Math.min(1, t * 4)));
         trailPts.push(`${p.x.toFixed(1)} ${p.y.toFixed(1)}`);
