@@ -66,6 +66,8 @@ function boardGroup(): SVGGElement {
   g.append(defs);
   // Surround mit LED-Ring
   g.append(
+    // Surround reicht über den Bildrand hinaus: ganze Fläche schwarz, darauf der Verlauf
+    s('rect', { x: -VIEW, y: -VIEW - TOP_MARGIN, width: 2 * VIEW, height: 2 * VIEW + TOP_MARGIN, fill: '#050505' }),
     s('circle', { r: SURROUND_R, fill: `url(#${id}-sur)` }),
     s('circle', { r: LED_R, fill: 'none', stroke: '#ffffff', 'stroke-width': 3, opacity: 0.55, filter: `url(#${id}-glow)` }),
     s('circle', { r: LED_R, fill: 'none', stroke: '#f4f7ff', 'stroke-width': 1.1, opacity: 0.95 }),
@@ -111,7 +113,7 @@ function boardGroup(): SVGGElement {
   g.append(s('circle', { r: RING_R, fill: 'none', stroke: '#f2f2f2', 'stroke-width': 1.3 }));
   // Schriftzug oben
   const brand = s('text', { class: 'board-brand' });
-  const tp = s('textPath', { href: `#${id}-brand`, startOffset: '50%', 'text-anchor': 'middle' }, 'MINERS DARTS');
+  const tp = s('textPath', { href: `#${id}-brand`, startOffset: '50%', 'text-anchor': 'middle' }, 'WILLIMAU');
   brand.append(tp);
   g.append(brand);
   return g;
@@ -262,17 +264,13 @@ export function aiBoard(opts: AIBoardOptions = { speed: 'realistic', flight: 'sl
   svg.append(shadows, darts, trail, cross);
   const label = document.createElement('div');
   label.className = 'ai-board-label';
-  const hint = document.createElement('div');
-  hint.className = 'ai-board-hint';
-  hint.textContent = 'Antippen zum Vorspulen';
-  wrap.append(svg, label, hint);
+  wrap.append(svg, label);
 
   let skip = false;
   let cancelled = false;
   let cx = 0, cy = 120; // Startposition des Fadenkreuzes (unten)
   wrap.addEventListener('pointerdown', () => {
     skip = true;
-    hint.remove();
   });
 
   /** Tween über requestAnimationFrame; endet schnell bei Vorspulen, sofort bei Abbruch. */

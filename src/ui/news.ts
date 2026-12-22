@@ -7,6 +7,11 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '0.10.2',
+    date: '22.12.2026',
+    items: ['Scheibe mit „WILLIMAU"-Schriftzug, Hinweis „Antippen zum Vorspulen" entfernt (Vorspulen per Tipp geht weiterhin).'],
+  },
+  {
     version: '0.10.1',
     date: '22.12.2026',
     items: [
