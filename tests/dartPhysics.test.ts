@@ -130,9 +130,26 @@ describe('Kollisionen mit steckenden Pfeilen', () => {
     expect(deflect).toBeGreaterThan(bounce); // Ablenker sind häufiger als Bouncer
   });
 
+  it('eng daneben: Flights streifen sich (Schrappen), Wertung bleibt', () => {
+    const rng = seededRng(7);
+    let brush = 0;
+    for (let i = 0; i < 200; i++) {
+      const r = resolveThrow({ dart: TT(20), x: 12, y: 103 }, 3, [stuckAt(0, -103)], rng);
+      if (r.contact.kind === 'clean' && r.contact.brush) {
+        brush++;
+        expect(r.dart).toEqual(TT(20));
+      }
+    }
+    expect(brush).toBeGreaterThan(60);
+  });
+
   it('weit entfernt von steckenden Pfeilen: sauber', () => {
     const rng = seededRng(4);
-    for (let i = 0; i < 100; i++) expect(collide(80, 60, [stuckAt(0, -103)], rng).kind).toBe('clean');
+    for (let i = 0; i < 100; i++) {
+      const c = collide(80, 60, [stuckAt(0, -103)], rng);
+      expect(c.kind).toBe('clean');
+      expect(c.brush).toBe(false);
+    }
   });
 
   it('weit daneben: steckt sichtbar am Rand des Auffangrings', () => {

@@ -7,6 +7,14 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '0.8.1',
+    date: '22.12.2026',
+    items: [
+      'Schrappen: Landen KI-Pfeile eng nebeneinander, streifen sich die Flights hörbar (bei guten Spielern häufig).',
+      'Ablenker an den Flights klingen nach Kunststoff, Treffer auf Metall rauer und kratziger.',
+    ],
+  },
+  {
     version: '0.8.0',
     date: '22.12.2026',
     items: [

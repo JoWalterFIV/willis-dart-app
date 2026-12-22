@@ -4,7 +4,7 @@ import { s } from '../dom';
 import { BOARD_ORDER, R } from '../../core/board';
 import { dartLabel } from '../../core/dart';
 import type { Shot } from '../../core/ai';
-import { floorDrop, klack, plop, robinTock } from '../haptics';
+import { floorDrop, klack, plop, robinTock, scrape } from '../haptics';
 import { t } from '../../i18n';
 import { poseAt, project, shadowOf, tipAt, vec, type DartPose, type ResolvedThrow, type Vec3 } from '../../core/dartPhysics';
 
@@ -338,9 +338,12 @@ export function aiBoard(): AIBoard {
       void tween(450, (t) => trail.setAttribute('opacity', String(0.45 * (1 - t))));
       const contactPose = poseAt(th, tc);
 
+      // Treffer-Geräusch: Metall (Spitze/Barrel/Schaft) oder Kunststoff (Flights)
+      const hitSound = (vol: number) => (res.contact.part === 'flight' ? scrape(vol * 1.4) : klack(vol));
+
       if (kind === 'bounce') {
         // 3a. Bouncer: Klack, Pfeil springt zurück, überschlägt sich und fällt aus dem Bild – dann Aufprall am Boden
-        klack(skip ? 0.6 : 1);
+        hitSound(skip ? 0.6 : 1);
         shadow.remove();
         showLabel(t('game.bouncer'));
         const side = Math.random() < 0.5 ? -1 : 1;
@@ -368,7 +371,7 @@ export function aiBoard(): AIBoard {
 
       if (kind === 'deflect') {
         // 3b. Ablenker: Klack am anderen Pfeil, kurz seitlich wegrutschen, dann steckt er daneben
-        klack(skip ? 0.5 : 0.8);
+        hitSound(skip ? 0.5 : 0.8);
         const final = res.pose!;
         const from = contactPose;
         await tween(skip ? 60 : 110, (t) => {
@@ -390,6 +393,8 @@ export function aiBoard(): AIBoard {
         robinTock(skip ? 0.6 : 1);
         showLabel(t('game.robinHood'));
       } else {
+        // Flights eines steckenden Pfeils gestreift: kurzes Schrappen unmittelbar vor dem Einschlag
+        if (res.contact.brush && kind === 'clean') scrape(skip ? 0.5 : 0.8);
         plop(skip ? 0.6 : 1);
         const ripple = s('circle', { cx: final.tip.x, cy: final.tip.y, r: 3, fill: 'none', stroke: '#fff', 'stroke-width': 1.2, opacity: 0.9 });
         shadows.append(ripple);

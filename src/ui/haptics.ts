@@ -241,17 +241,61 @@ function ping(c: AudioContext, t0: number, freq: number, ms: number, gain: numbe
   o.stop(t0 + ms / 1000 + 0.02);
 }
 
-/** „Klack": Metall auf Metall (Pfeil trifft Pfeil). */
+/** „Klack": Metall auf Metall (Pfeil trifft Pfeil) – rau und kratzig statt glockenrein. */
 export function klack(volume = 1) {
   if (!cfg.plopSound) return;
   try {
     const c = audio();
     if (!c) return;
     const t0 = c.currentTime;
-    noiseBurst(c, t0, 18, 4200, 1.2, 0.5 * volume);
-    ping(c, t0, 2650, 90, 0.18 * volume);
-    ping(c, t0, 3870, 60, 0.12 * volume);
-    ping(c, t0, 1720, 120, 0.08 * volume);
+    // harter Anschlag mit breitem Rauschanteil
+    noiseBurst(c, t0, 30, 3200, 0.5, 0.55 * volume);
+    noiseBurst(c, t0, 12, 6500, 0.8, 0.35 * volume, 'highpass');
+    // leicht verstimmte, kurz abklingende Teiltöne (unharmonisch = metallisch-schräg)
+    ping(c, t0, 2480, 55, 0.12 * volume, 2380);
+    ping(c, t0, 2530, 45, 0.1 * volume, 2420);
+    ping(c, t0, 3710, 35, 0.07 * volume);
+    ping(c, t0, 1340, 70, 0.06 * volume, 1250);
+    // kurzes Nachschleifen Metall an Metall
+    scrapeNoise(c, t0 + 0.012, 55, 0.18 * volume, 4200);
+  } catch {
+    /* ignorieren */
+  }
+}
+
+/** Rauschen mit Rauheit (Amplitudenmodulation) und Filterschwenk – Grundlage für Schrappgeräusche. */
+function scrapeNoise(c: AudioContext, t0: number, ms: number, gain: number, freq: number) {
+  const len = Math.max(1, Math.floor(c.sampleRate * (ms / 1000)));
+  const buf = c.createBuffer(1, len, c.sampleRate);
+  const data = buf.getChannelData(0);
+  let grain = 0;
+  for (let i = 0; i < len; i++) {
+    if (i % 90 === 0) grain = 0.35 + Math.random() * 0.65; // körnig: wechselnde Lautstärke
+    const env = Math.sin(Math.PI * (i / len)) ** 0.7;
+    data[i] = (Math.random() * 2 - 1) * grain * env;
+  }
+  const src = c.createBufferSource();
+  src.buffer = buf;
+  const f = c.createBiquadFilter();
+  f.type = 'bandpass';
+  f.Q.value = 1.1;
+  f.frequency.setValueAtTime(freq, t0);
+  f.frequency.exponentialRampToValueAtTime(freq * 0.6, t0 + ms / 1000);
+  const g = c.createGain();
+  g.gain.value = gain;
+  src.connect(f).connect(g).connect(c.destination);
+  src.start(t0);
+}
+
+/** Schrappen: Pfeil streift die Flights eines steckenden Pfeils (Kunststoff, kurz und rau). */
+export function scrape(volume = 1, delayMs = 0) {
+  if (!cfg.plopSound) return;
+  try {
+    const c = audio();
+    if (!c) return;
+    const t0 = c.currentTime + delayMs / 1000;
+    scrapeNoise(c, t0, 70 + Math.random() * 40, 0.32 * volume, 2600 + Math.random() * 900);
+    noiseBurst(c, t0, 10, 1800, 0.9, 0.12 * volume);
   } catch {
     /* ignorieren */
   }

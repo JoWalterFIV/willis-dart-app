@@ -153,6 +153,10 @@ export interface Contact {
   land: { x: number; y: number };
   /** Getroffener Pfeil (Index in der übergebenen Liste). */
   other?: number;
+  /** Getroffenes Bauteil (für das Geräusch: Metall oder Flight). */
+  part?: 'tip' | 'barrel' | 'shaft' | 'flight';
+  /** Flights eines steckenden Pfeils nur gestreift (Schrappen, Wertung unverändert). */
+  brush?: boolean;
 }
 
 /**
@@ -163,6 +167,7 @@ export interface Contact {
 export function collide(x: number, y: number, stuck: DartPose[], rand: Rand = Math.random): Contact {
   const G = DART_GEOM;
   let best: { d: number; z: number; i: number; part: 'tip' | 'barrel' | 'shaft' | 'flight'; dist: number; p: Vec3 } | null = null;
+  let brush = false;
   stuck.forEach((pose, i) => {
     for (let d = 0; d <= G.flightBack; d += 2) {
       const p = add(pose.tip, mul(pose.u, d));
@@ -170,12 +175,18 @@ export function collide(x: number, y: number, stuck: DartPose[], rand: Rand = Ma
       const part = d < G.tipEnd ? 'tip' : d < G.barrelEnd ? 'barrel' : d < G.flightFront ? 'shaft' : 'flight';
       const r = part === 'tip' ? 1.6 : part === 'barrel' ? G.barrelR + 1 : part === 'shaft' ? G.shaftR + 1 : G.flightR * 0.9;
       if (dist > r) continue;
-      // Flights sind dünne Flächen: nur ein Teil der Fläche ist wirklich im Weg
-      if (part === 'flight' && rand() > 0.12) continue;
+      // Flights sind dünne Flächen: meist wird nur gestreift (Schrappen), selten richtig getroffen
+      if (part === 'flight' && rand() > 0.12) {
+        brush = true;
+        continue;
+      }
       if (!best || p.z > best.z) best = { d, z: p.z, i, part, dist, p };
     }
   });
-  if (!best) return { kind: 'clean', at: { x, y, z: 0 }, land: { x, y } };
+  // Flights des neuen und eines steckenden Pfeils berühren sich, wenn beide eng nebeneinander landen
+  const nearest = Math.min(Infinity, ...stuck.map((p) => Math.hypot(x - p.tip.x, y - p.tip.y)));
+  if (nearest < G.flightR * 1.25 && rand() < 0.65) brush = true;
+  if (!best) return { kind: 'clean', at: { x, y, z: 0 }, land: { x, y }, brush };
   const b = best as { d: number; z: number; i: number; part: string; dist: number; p: Vec3 };
   const r = rand();
   let kind: ContactKind;
@@ -189,7 +200,7 @@ export function collide(x: number, y: number, stuck: DartPose[], rand: Rand = Ma
   const al = Math.hypot(away.x, away.y) || 1;
   const push = 4 + rand() * 9;
   const land = kind === 'deflect' ? { x: x + (away.x / al) * push, y: y + (away.y / al) * push } : { x, y };
-  return { kind, at: b.p, land, other: b.i };
+  return { kind, at: b.p, land, other: b.i, part: b.part as Contact['part'], brush };
 }
 
 // ---------- Wurf auflösen (Spiel und Simulation) ----------
