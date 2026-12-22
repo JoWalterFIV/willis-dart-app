@@ -342,6 +342,68 @@ export function robinTock(volume = 1) {
   }
 }
 
+/** „Pff": Pfeil im Schaumstoff-Surround – weich, gedämpft. */
+export function foamPff(volume = 1) {
+  if (!cfg.plopSound) return;
+  try {
+    const c = audio();
+    if (!c) return;
+    const t0 = c.currentTime;
+    const len = Math.floor(c.sampleRate * 0.09);
+    const buf = c.createBuffer(1, len, c.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) {
+      const x = i / len;
+      data[i] = (Math.random() * 2 - 1) * Math.min(1, x * 12) * (1 - x) ** 1.5;
+    }
+    const src = c.createBufferSource();
+    src.buffer = buf;
+    const lp = c.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 700;
+    const g = c.createGain();
+    g.gain.value = 0.32 * volume;
+    src.connect(lp).connect(g).connect(c.destination);
+    src.start(t0);
+    ping(c, t0, 110, 60, 0.12 * volume, 70);
+  } catch {
+    /* ignorieren */
+  }
+}
+
+/** „Brrck": Spitze knallt auf den harten Rand der Scheibe – laut, hart, mit kurzem Rattern. */
+export function edgeBrrck(volume = 1) {
+  if (!cfg.plopSound) return;
+  try {
+    const c = audio();
+    if (!c) return;
+    const t0 = c.currentTime;
+    // „brr": kurzes Rattern aus schnellen harten Anschlägen
+    for (let k = 0; k < 4; k++) noiseBurst(c, t0 + k * 0.011, 8, 1500 + k * 250, 0.9, (0.55 - k * 0.08) * volume);
+    ping(c, t0, 240, 90, 0.5 * volume, 110);
+    // „ck": harter Abschluss
+    noiseBurst(c, t0 + 0.05, 10, 3200, 1.2, 0.5 * volume, 'highpass');
+    ping(c, t0 + 0.05, 1400, 25, 0.22 * volume, 1100);
+  } catch {
+    /* ignorieren */
+  }
+}
+
+/** Lautes „Tock": Spitze trifft Draht, Ziffer oder die Wand. */
+export function hardTock(volume = 1) {
+  if (!cfg.plopSound) return;
+  try {
+    const c = audio();
+    if (!c) return;
+    const t0 = c.currentTime;
+    ping(c, t0, 950, 55, 0.5 * volume, 520);
+    ping(c, t0, 2100, 25, 0.18 * volume);
+    noiseBurst(c, t0, 18, 2400, 0.9, 0.45 * volume);
+  } catch {
+    /* ignorieren */
+  }
+}
+
 /** Audio im Tap-Handler entsperren (iOS/Chrome erlauben Ton erst nach einer Nutzergeste). */
 export function unlockAudio() {
   if (!cfg.plopSound && !cfg.sound && !cfg.clickTone) return;

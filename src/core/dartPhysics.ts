@@ -5,7 +5,7 @@
 // um die Längsachse. Die Lage im Board ist der Zustand beim Einschlag.
 
 import { MISS, type Dart } from './dart';
-import { segmentAt } from './board';
+import { BOARD_LAYOUT, BOARD_ORDER, R, segmentAt } from './board';
 
 export type Rand = () => number;
 
@@ -145,8 +145,13 @@ export const DART_GEOM = {
 
 export type ContactKind = 'clean' | 'deflect' | 'bounce' | 'robin';
 
+/** Worauf der Pfeil trifft (für Geräusch und Verhalten). */
+export type Surface = 'dart' | 'sisal' | 'wire' | 'number' | 'edge' | 'foam' | 'wall';
+
 export interface Contact {
   kind: ContactKind;
+  /** Getroffene Oberfläche: steckender Pfeil, Sisal, Draht, Zahl, Board-Rand, Schaumstoff-Surround, Wand. */
+  surface?: Surface;
   /** Berührungspunkt im Raum (bei clean: Landepunkt auf der Scheibe). */
   at: Vec3;
   /** Neuer Landepunkt auf der Scheibe (deflect) bzw. Landepunkt (clean). */
@@ -200,13 +205,48 @@ export function collide(x: number, y: number, stuck: DartPose[], rand: Rand = Ma
   const al = Math.hypot(away.x, away.y) || 1;
   const push = 4 + rand() * 9;
   const land = kind === 'deflect' ? { x: x + (away.x / al) * push, y: y + (away.y / al) * push } : { x, y };
-  return { kind, at: b.p, land, other: b.i, part: b.part as Contact['part'], brush };
+  return { kind, at: b.p, land, other: b.i, part: b.part as Contact['part'], brush, surface: 'dart' };
 }
 
-// ---------- Wurf auflösen (Spiel und Simulation) ----------
+// ---------- Oberflächen der Scheibe ----------
 
-/** Größter Radius, an dem ein Pfeil sichtbar stecken kann (Auffangring der Scheibe). */
-export const DISPLAY_R = 232;
+const WIRE_RINGS = [R.bull, R.outerBull, R.tripleInner, R.tripleOuter, R.doubleInner, R.doubleOuter];
+/** Halbe Drahtbreite + Spitzenradius (mm): näher dran = Spitze trifft den Draht. */
+const WIRE_HIT = 0.75;
+
+/**
+ * Oberfläche am Landepunkt (SVG-Koordinaten) und ob der Pfeil dort abprallt.
+ * Drähte: Spitze trifft den Draht → meist rutscht sie ins Nachbarfeld, manchmal Abpraller.
+ */
+export function surfaceAt(x: number, y: number, rand: Rand = Math.random): { surface: Surface; bounce: boolean } {
+  const r = Math.hypot(x, y);
+  const L = BOARD_LAYOUT;
+  if (r <= R.doubleOuter + 0.5) {
+    const nearRing = WIRE_RINGS.some((w) => Math.abs(r - w) < WIRE_HIT);
+    // radiale Drähte zwischen den Segmenten (vom Single-Bull bis zum Doppelring)
+    let nearRadial = false;
+    if (r > R.outerBull && r < R.doubleOuter + 0.5) {
+      const deg = (Math.atan2(x, -y) * 180) / Math.PI; // 0 = oben, im Uhrzeigersinn
+      const toBoundary = Math.abs(((((deg + 9) % 18) + 18) % 18) - 9); // Grad bis zur nächsten Segmentgrenze
+      nearRadial = r * Math.sin(((9 - toBoundary) * Math.PI) / 180) < WIRE_HIT;
+    }
+    if (nearRing || nearRadial) return { surface: 'wire', bounce: rand() < 0.05 }; // meist rutscht die Spitze ins Feld
+    return { surface: 'sisal', bounce: false };
+  }
+  if (Math.abs(r - L.boardR) < 3) return { surface: 'edge', bounce: true };
+  if (r < L.boardR) {
+    if (Math.abs(r - L.ringWireR) < WIRE_HIT + 0.3) return { surface: 'number', bounce: rand() < 0.6 };
+    // Draht-Ziffern: grob die Fläche einer Zahl, die Spitze trifft nur einen Teil der Drähte
+    const deg = (Math.atan2(x, -y) * 180) / Math.PI;
+    const idx = Math.round((((deg % 360) + 360) % 360) / 18) % 20;
+    const tang = r * Math.sin(((deg - idx * 18) * Math.PI) / 180);
+    const halfW = String(BOARD_ORDER[idx]).length === 2 ? 6.5 : 3.6;
+    if (Math.abs(r - L.numberR) < 7 && Math.abs(tang) < halfW && rand() < 0.4) return { surface: 'number', bounce: true };
+    return { surface: 'sisal', bounce: false };
+  }
+  if (r <= L.surroundR) return { surface: 'foam', bounce: false };
+  return { surface: 'wall', bounce: true };
+}
 
 /** Minimal benötigte Felder eines KI-Wurfs (Landepunkt in Board-Koordinaten, y nach oben). */
 export interface ShotLike { dart: Dart; x: number; y: number }
@@ -230,11 +270,17 @@ export interface ResolvedThrow {
 export function resolveThrow(shot: ShotLike, tilt: number, stuck: DartPose[], rand: Rand = Math.random): ResolvedThrow {
   const land = { x: shot.x, y: -shot.y }; // SVG-Koordinaten
   const contact = collide(land.x, land.y, stuck, rand);
-  // Weit daneben: im Auffangring (Surround) am Rand stecken lassen statt aus dem Bild zu fliegen
-  const r = Math.hypot(land.x, land.y);
-  const show = r > DISPLAY_R ? { x: (land.x / r) * DISPLAY_R, y: (land.y / r) * DISPLAY_R } : land;
-  if (contact.kind === 'clean') contact.land = show;
-  const th = makeThrow(show, tilt, rand);
+  // Oberfläche am (ggf. abgelenkten) Landepunkt: Draht, Zahl, Rand und Wand lassen den Pfeil abprallen
+  if (contact.kind === 'clean' || contact.kind === 'deflect') {
+    const sf = surfaceAt(contact.land.x, contact.land.y, rand);
+    if (contact.kind === 'clean') contact.surface = sf.surface;
+    if (sf.bounce) {
+      contact.kind = 'bounce';
+      contact.surface = sf.surface;
+      contact.at = { x: contact.land.x, y: contact.land.y, z: 0 };
+    }
+  }
+  const th = makeThrow(land, tilt, rand);
   const end = poseAt(th, 1);
   const tContact = contact.kind === 'clean' ? 1 : Math.min(1, Math.max(0.5, 1 - contact.at.z / th.start.z));
   switch (contact.kind) {

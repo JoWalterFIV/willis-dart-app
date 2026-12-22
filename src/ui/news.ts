@@ -7,6 +7,15 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '0.10.0',
+    date: '22.12.2026',
+    items: [
+      'Jede Zone klingt anders: Sisal „Plopp", Schaumstoff-Surround „Pff", harter Board-Rand „Brrck".',
+      'Draht, Ziffern und Wand: lautes „Tock", der Pfeil prallt ab und fällt zu Boden (0 Punkte). Am Draht rutscht die Spitze meist ins Feld, Abpraller sind selten.',
+      'KI-Stärken mit allen Abprallern neu kalibriert.',
+    ],
+  },
+  {
     version: '0.9.4',
     date: '22.12.2026',
     items: ['Während die KI wirft, liegt die Scheibe maximal groß über dem Spiel (mit Name, Rest/Punkten und Pfeilen der Aufnahme) – auch bei Cricket und kleinen Displays immer komplett im Bild.'],

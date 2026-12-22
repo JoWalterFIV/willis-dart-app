@@ -15,6 +15,14 @@ export const R = {
 
 export const SEGMENT_ANGLE = 18; // Grad
 
+/** Aufbau außerhalb des Spielfelds (mm): Zahlenring, weißer Ring-Draht, Board-Rand, Surround. */
+export const BOARD_LAYOUT = {
+  numberR: 196, // Mitte der Ziffern
+  ringWireR: 208, // weißer Draht außen um die Zahlen
+  boardR: 213, // harter Rand des Sisal-Boards
+  surroundR: 244, // Schaumstoff-Auffangring
+} as const;
+
 /** Winkel (Grad, 0 = oben, im Uhrzeigersinn) der Segmentmitte einer Zahl. */
 export function segmentCenterAngle(n: number): number {
   const idx = BOARD_ORDER.indexOf(n as (typeof BOARD_ORDER)[number]);

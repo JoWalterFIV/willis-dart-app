@@ -1,18 +1,18 @@
 // SVG-Dartscheibe zur Anzeige der KI-Würfe (Sisal-Optik, Drahtspinne, Surround mit LED-Ring):
 // Zielen, Flug im Bogen, Einschlag mit „Plopp", Pfeile bleiben stecken.
 import { s } from '../dom';
-import { BOARD_ORDER, R } from '../../core/board';
+import { BOARD_LAYOUT, BOARD_ORDER, R } from '../../core/board';
 import { dartLabel } from '../../core/dart';
 import type { Shot } from '../../core/ai';
-import { floorDrop, klack, plop, robinTock, scrape } from '../haptics';
+import { edgeBrrck, floorDrop, foamPff, hardTock, klack, plop, robinTock, scrape } from '../haptics';
 import { t } from '../../i18n';
 import { poseAt, project, shadowOf, tipAt, vec, type DartPose, type ResolvedThrow, type Vec3 } from '../../core/dartPhysics';
 
 /** Maße (mm): Spielfeld bis R.doubleOuter (170), Zahlenring, Board-Rand, Surround. */
-const NUM_R = 196; // Zahlen
-const RING_R = 208; // weißer Ring außen um die Zahlen
-const BOARD_R = 213; // Rand des Sisal-Boards
-const SURROUND_R = 244; // Auffangring
+const NUM_R = BOARD_LAYOUT.numberR; // Zahlen
+const RING_R = BOARD_LAYOUT.ringWireR; // weißer Ring außen um die Zahlen
+const BOARD_R = BOARD_LAYOUT.boardR; // Rand des Sisal-Boards
+const SURROUND_R = BOARD_LAYOUT.surroundR; // Auffangring
 const VIEW = 248; // viewBox -248..248
 const TOP_MARGIN = 60;
 
@@ -351,13 +351,18 @@ export function aiBoard(opts: AIBoardOptions = { speed: 'realistic', flight: 'sl
       const contactPose = poseAt(th, tc);
 
       // Treffer-Geräusch: Metall (Spitze/Barrel/Schaft) oder Kunststoff (Flights)
-      const hitSound = (vol: number) => (res.contact.part === 'flight' ? scrape(vol * 1.4) : klack(vol));
+      const surface = res.contact.surface;
+      const hitSound = (vol: number) => {
+        if (surface === 'edge') return edgeBrrck(vol);
+        if (surface === 'wire' || surface === 'number' || surface === 'wall') return hardTock(vol);
+        return res.contact.part === 'flight' ? scrape(vol * 1.4) : klack(vol);
+      };
 
       if (kind === 'bounce') {
         // 3a. Bouncer: Klack, Pfeil springt zurück, überschlägt sich und fällt aus dem Bild – dann Aufprall am Boden
         hitSound(skip ? 0.6 : 1);
         shadow.remove();
-        showLabel(t('game.bouncer'));
+        showLabel(surface === 'dart' || !surface ? t('game.bouncer') : t('game.bounceOut'));
         const side = Math.random() < 0.5 ? -1 : 1;
         const p0 = contactPose.tip;
         const flip = 1.6 + Math.random() * 1.6; // Überschläge (halbe Umdrehungen)
@@ -407,7 +412,8 @@ export function aiBoard(opts: AIBoardOptions = { speed: 'realistic', flight: 'sl
       } else {
         // Flights eines steckenden Pfeils gestreift: kurzes Schrappen unmittelbar vor dem Einschlag
         if (res.contact.brush && kind === 'clean') scrape(skip ? 0.5 : 0.8);
-        plop(skip ? 0.6 : 1);
+        if (surface === 'foam') foamPff(skip ? 0.6 : 1);
+        else plop(skip ? 0.6 : 1);
         const ripple = s('circle', { cx: final.tip.x, cy: final.tip.y, r: 3, fill: 'none', stroke: '#fff', 'stroke-width': 1.2, opacity: 0.9 });
         shadows.append(ripple);
         void tween(260, (t) => {

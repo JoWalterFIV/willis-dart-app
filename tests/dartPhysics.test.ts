@@ -152,9 +152,48 @@ describe('Kollisionen mit steckenden Pfeilen', () => {
     }
   });
 
-  it('weit daneben: steckt sichtbar am Rand des Auffangrings', () => {
+  it('weit daneben (außerhalb des Surrounds): prallt von der Wand ab', () => {
     const r = resolveThrow({ dart: { ring: 'MISS', number: null }, x: 0, y: -400 }, 3, [], seededRng(5));
-    expect(Math.hypot(r.pose!.tip.x, r.pose!.tip.y)).toBeCloseTo(232);
+    expect(r.contact.kind).toBe('bounce');
+    expect(r.contact.surface).toBe('wall');
     expect(SS(1).ring).toBe('S');
+  });
+});
+
+describe('Oberflächen der Scheibe', () => {
+  it('Zonen: Sisal, Draht, Zahl, Rand, Schaumstoff, Wand', async () => {
+    const { surfaceAt } = await import('../src/core/dartPhysics');
+    const { R, BOARD_LAYOUT } = await import('../src/core/board');
+    const rng = seededRng(1);
+    expect(surfaceAt(3, -50, rng).surface).toBe('sisal'); // mitten im Single-20
+    expect(surfaceAt(0, -R.tripleInner, rng).surface).toBe('wire'); // genau auf dem Triple-Draht
+    expect(surfaceAt(0, -(R.doubleOuter + 10), rng).surface).toBe('sisal'); // schwarzer Rand zwischen Doppel und Zahlen
+    expect(surfaceAt(0, -BOARD_LAYOUT.ringWireR, rng).surface).toBe('number'); // weißer Zahlenring-Draht
+    expect(surfaceAt(0, -BOARD_LAYOUT.boardR, rng)).toEqual({ surface: 'edge', bounce: true });
+    expect(surfaceAt(0, -230, rng)).toEqual({ surface: 'foam', bounce: false });
+    expect(surfaceAt(0, -300, rng)).toEqual({ surface: 'wall', bounce: true });
+  });
+
+  it('radialer Draht zwischen 20 und 1 wird erkannt, Segmentmitte nicht', async () => {
+    const { surfaceAt } = await import('../src/core/dartPhysics');
+    const rng = seededRng(2);
+    const rad = (9 * Math.PI) / 180, r = 140;
+    expect(surfaceAt(r * Math.sin(rad), -r * Math.cos(rad), rng).surface).toBe('wire');
+    expect(surfaceAt(0, -r, rng).surface).toBe('sisal');
+  });
+
+  it('Abpraller an Rand/Wand zählen 0, Schaumstoff steckt (0 Punkte)', () => {
+    const rng = seededRng(3);
+    const edge = resolveThrow({ dart: { ring: 'MISS', number: null }, x: 0, y: 213 }, 3, [], rng);
+    expect(edge.contact.kind).toBe('bounce');
+    expect(edge.contact.surface).toBe('edge');
+    expect(edge.pose).toBeNull();
+    const foam = resolveThrow({ dart: { ring: 'MISS', number: null }, x: 0, y: 230 }, 3, [], rng);
+    expect(foam.contact.kind).toBe('clean');
+    expect(foam.contact.surface).toBe('foam');
+    expect(foam.pose).not.toBeNull();
+    const wall = resolveThrow({ dart: { ring: 'MISS', number: null }, x: 0, y: 320 }, 3, [], rng);
+    expect(wall.contact.surface).toBe('wall');
+    expect(wall.dart.ring).toBe('MISS');
   });
 });

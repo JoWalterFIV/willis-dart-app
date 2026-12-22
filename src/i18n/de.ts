@@ -116,6 +116,7 @@ export const de = {
   'game.otherNumber': 'Andere Zahl',
   'game.endVisit': 'Rest daneben',
   'game.bouncer': 'Bouncer!',
+  'game.bounceOut': 'Abpraller!',
   'game.robinHood': 'Robin Hood!',
 
   // Ergebnis
