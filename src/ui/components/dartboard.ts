@@ -2,6 +2,7 @@
 import { s } from '../dom';
 import { BOARD_ORDER, R, segmentAt } from '../../core/board';
 import { type Dart, dartLabel } from '../../core/dart';
+import { clickTone, haptic } from '../haptics';
 
 const VIEW = 200; // viewBox -200..200 (mm)
 
@@ -112,7 +113,12 @@ export function dartboard(onDart: (d: Dart) => void, opts: { magnifier: boolean;
     const d = show(e);
     loupe.classList.remove('show');
     marker.setAttribute('opacity', '0');
-    if (commit) onDart(d);
+    if (commit) {
+      // Pfeil angenommen: sofort fühlbar, bevor verarbeitet/gespeichert wird
+      haptic('tap');
+      clickTone();
+      onDart(d);
+    }
   };
   wrap.addEventListener('pointerup', (e) => end(e, true));
   wrap.addEventListener('pointercancel', (e) => end(e, false));

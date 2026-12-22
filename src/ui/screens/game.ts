@@ -1,17 +1,19 @@
 import { h, toast, choose, confirmDialog, fmt } from '../dom';
 import { t } from '../../i18n';
-import { getGame, saveGame } from '../../storage/db';
-import { type Dart, type GameRecord, type Player, dartLabel, doubleTargetLabel, doubleTargetValue } from '../../core/dart';
+import { getGame, saveGame, setKV } from '../../storage/db';
+import { type AILevel, type Dart, type GameRecord, type Player, dartLabel, doubleTargetLabel, doubleTargetValue } from '../../core/dart';
 import { pushEvent, syncRecord, undoToHuman, type AnyState } from '../../core/engine';
 import { x01LiveStats, x01Suggestion, type X01Event, type X01State } from '../../core/x01';
 import { canCheckout, isValidVisitScore, isOneDartFinish } from '../../core/checkout';
 import { drCurrentTarget, DR_ROUNDS, DR_TARGETS, type DoubleRoundState, type DoubleRoundSettings } from '../../core/doubleRound';
 import { bobsCurrentTarget, type Bobs27State } from '../../core/bobs27';
-import { aiDoubleDart, aiX01Dart } from '../../core/ai';
+import { aiDoubleDart, aiX01Dart, visitForm } from '../../core/ai';
+import { adaptiveKey, adaptiveLevel, adaptiveOf, legWinners } from '../../core/adaptive';
 import { keypad, visitPad } from '../components/keypad';
 import { dartboard } from '../components/dartboard';
 import { appSettings, playerMap, playerName, updateSettings } from '../app';
-import { feedbackBust, feedbackCheckout, feedbackDart, keepAwake } from '../feedback';
+import { feedbackEvent, type HapticKind } from '../haptics';
+import { keepAwake } from '../wakelock';
 import { go } from '../router';
 
 type InputMode = 'keypad' | 'board' | 'visit';
@@ -45,23 +47,55 @@ export async function gameScreen(root: HTMLElement, params: string[]) {
   root.append(scoreArea, inputArea);
 
   const curId = () => st.s.players[st.s.current].id;
+  const adaptive = adaptiveOf(g.settings);
+
+  /** Aktuelle KI-Stufe (bei „Mitwachsend" aus dem Spielverlauf berechnet). */
+  function aiLevelOf(p: Player): AILevel {
+    if (adaptive && p.id === adaptive.aiId) return adaptiveLevel(adaptive, legWinners(st));
+    return p.aiLevel ?? 3;
+  }
+
+  /** Mitwachsende Stufe des menschlichen Spielers speichern (idempotent, auch nach Undo korrekt). */
+  function persistAdaptive() {
+    if (!adaptive) return;
+    void setKV(adaptiveKey(adaptive.humanId), adaptiveLevel(adaptive, legWinners(st)));
+  }
+
+  /** Ereignis-Haptik nach der Verarbeitung (zweiter Impuls), nur bei menschlichen Eingaben. */
+  function eventKind(ev: unknown, before: AnyState): HapticKind | null {
+    if (st.s.finished) return 'win';
+    if (st.mode === 'x01') {
+      if (st.s.lastBust) return 'error';
+      if (st.s.lastCheckout) return 'win';
+      const e = ev as X01Event;
+      if (e.type === 'visit' && e.score === 180) return 'strong';
+      if (e.type === 'dart' && ['D', 'T', 'DB'].includes(e.dart.ring)) return 'strong';
+      const lt = st.s.turns[st.s.turns.length - 1];
+      if (e.type === 'dart' && lt && before.s.turns.length !== st.s.turns.length && lt.meta.scored === 180) return 'strong';
+    } else if (st.mode === 'bobs27') {
+      if (st.s.players.some((q, i) => q.eliminated && before.mode === 'bobs27' && !before.s.players[i].eliminated)) return 'error';
+      if ((ev as { hit?: boolean }).hit === true) return 'strong';
+    } else if ((ev as { hit?: boolean }).hit === true) return 'strong';
+    return null;
+  }
 
   // ---------- Ereignisse ----------
   async function apply(ev: unknown, opts: { silent?: boolean } = {}) {
+    const before = st;
     try {
       st = pushEvent(g!, ev);
     } catch (e) {
+      if (!opts.silent) feedbackEvent('error');
       toast((e as Error).message);
       return;
     }
+    // Ereignis-Haptik sofort nach der Berechnung (Tipp-Haptik kam bereits im pointerdown)
+    const kind = opts.silent ? null : eventKind(ev, before);
+    if (kind) feedbackEvent(kind);
+    if (st.mode === 'x01' && st.s.lastBust) flash(t('game.bust'));
+    else if (st.mode === 'x01' && st.s.lastCheckout) flash(t('game.checkout'), true);
     await saveGame(g!);
-    if (st.mode === 'x01' && st.s.lastBust) {
-      feedbackBust();
-      flash(t('game.bust'));
-    } else if (st.mode === 'x01' && st.s.lastCheckout) {
-      feedbackCheckout();
-      flash(t('game.checkout'), true);
-    } else if (!opts.silent) feedbackDart();
+    persistAdaptive();
     afterChange();
   }
 
@@ -84,7 +118,7 @@ export async function gameScreen(root: HTMLElement, params: string[]) {
     busy = false;
     st = undoToHuman(g!, isAI)!;
     await saveGame(g!);
-    feedbackDart();
+    persistAdaptive();
     render();
     scheduleAI();
   }
@@ -110,14 +144,16 @@ export async function gameScreen(root: HTMLElement, params: string[]) {
 
   async function aiStep(p: Player) {
     if (disposed || st.s.finished || curId() !== p.id) return;
-    const lvl = p.aiLevel ?? 3;
+    const lvl = aiLevelOf(p);
+    // Formschwankung: gleicher Faktor für alle Pfeile einer Aufnahme
+    const form = visitForm(`${g!.id}:${st.s.turns.length}:${p.id}`);
     if (st.mode === 'x01') {
-      await apply({ type: 'dart', dart: aiX01Dart(st.s, lvl) } satisfies X01Event, { silent: true });
+      await apply({ type: 'dart', dart: aiX01Dart(st.s, lvl, Math.random, form) } satisfies X01Event, { silent: true });
     } else if (st.mode === 'doubleRound') {
-      const r = aiDoubleDart(drCurrentTarget(st.s), lvl, (g!.settings as DoubleRoundSettings).sbCounts);
+      const r = aiDoubleDart(drCurrentTarget(st.s), lvl, (g!.settings as DoubleRoundSettings).sbCounts, Math.random, form);
       await apply({ hit: r.hit, dart: r.dart }, { silent: true });
     } else {
-      const r = aiDoubleDart(bobsCurrentTarget(st.s), lvl);
+      const r = aiDoubleDart(bobsCurrentTarget(st.s), lvl, false, Math.random, form);
       await apply({ type: 'dart', hit: r.hit, dart: r.dart }, { silent: true });
     }
   }
@@ -194,7 +230,7 @@ export async function gameScreen(root: HTMLElement, params: string[]) {
           class: 'btn ghost menu', 'aria-label': t('game.menu'),
           onclick: async () => { if (await confirmDialog(t('game.leaveConfirm'), t('game.menu'))) go('home'); },
         }, '☰'),
-        h('button', { class: 'btn undo', disabled: g!.events.length === 0, onclick: () => void undoAction() }, `↶ ${t('undo')}`),
+        h('button', { class: 'btn undo', 'data-haptic': 'undo', disabled: g!.events.length === 0, onclick: () => void undoAction() }, `↶ ${t('undo')}`),
       ),
       withModes ? h('div', { class: 'toolbar modes', role: 'group', 'aria-label': t('settings.input') },
         modeBtn('keypad', t('game.input.keypad')), modeBtn('board', t('game.input.board')), modeBtn('visit', t('game.input.visit'))) : null,
@@ -203,7 +239,21 @@ export async function gameScreen(root: HTMLElement, params: string[]) {
 
   function pname(id: string) {
     const p = pl(id);
-    return h('div', { class: 'pname' }, h('span', { class: 'dot', style: `background:${p?.color ?? '#888'}` }), playerName(p));
+    return h('div', { class: 'pname' }, h('span', { class: 'dot', style: `background:${p?.color ?? '#888'}` }),
+      p?.isAI ? `KI · Stufe ${aiLevelOf(p)}` : playerName(p));
+  }
+
+  // Aufnahmezeile: neuer Pfeil erscheint mit kurzer Animation
+  let shownVisit = 0;
+  function visitRow(darts: Dart[]) {
+    const fresh = darts.length > shownVisit ? darts.length - 1 : -1;
+    shownVisit = darts.length;
+    return h('div', { class: 'visit', 'aria-label': 'Aktuelle Aufnahme' },
+      [0, 1, 2].map((i) => {
+        const d = darts[i];
+        return h('span', { class: `chip ${d ? '' : 'empty'} ${i === fresh ? 'pop' : ''}` }, d ? dartLabel(d) : '·');
+      }),
+    );
   }
 
   function boardClass(n: number) {
@@ -237,12 +287,7 @@ export async function gameScreen(root: HTMLElement, params: string[]) {
           );
         }),
       ),
-      h('div', { class: 'visit', 'aria-label': 'Aktuelle Aufnahme' },
-        [0, 1, 2].map((i) => {
-          const d = s.visitDarts[i];
-          return h('span', { class: `chip ${d ? '' : 'empty'}` }, d ? dartLabel(d) : '·');
-        }),
-      ),
+      visitRow(s.visitDarts),
       h('div', { class: 'suggest', 'aria-live': 'polite' }, (() => {
         if (busy && isAI(s.players[s.current].id)) return t('game.aiThinking');
         const sug = x01Suggestion(s);

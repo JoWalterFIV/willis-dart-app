@@ -7,7 +7,8 @@ export interface Dart {
   number: number | null; // 1–20, null bei Bull/Miss
 }
 
-export type AILevel = 1 | 2 | 3 | 4 | 5;
+export type AILevel = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
+export const AI_LEVELS: AILevel[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
 export interface Player {
   id: string;

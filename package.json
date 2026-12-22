@@ -1,7 +1,7 @@
 {
   "name": "willis-dart-app",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -9,7 +9,9 @@
     "build": "npm run icons && tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "ai:report": "node --import ./scripts/ts-hooks.mjs scripts/ai-report.ts",
+    "ai:calibrate": "node --import ./scripts/ts-hooks.mjs scripts/ai-calibrate.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

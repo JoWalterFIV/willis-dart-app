@@ -1,8 +1,10 @@
 // JSON-Export/-Import aller Daten
 import { dumpAll, restoreAll, type DumpData } from './db';
+import { migrateKVV1, migratePlayerV1 } from './migrate';
 
 export const BACKUP_FORMAT = 'willis-dart-app-backup';
-export const BACKUP_VERSION = 1;
+/** 1 = Erstversion (KI-Stufen 1–5), 2 = KI-Stufen 1–10. */
+export const BACKUP_VERSION = 2;
 
 export interface BackupFile extends DumpData {
   format: typeof BACKUP_FORMAT;
@@ -33,6 +35,10 @@ export function parseBackup(json: string): BackupFile {
 /** Ersetzt alle lokalen Daten durch das Backup. */
 export async function importBackup(json: string): Promise<{ players: number; games: number }> {
   const b = parseBackup(json);
+  if (b.version < 2) {
+    b.players = b.players.map(migratePlayerV1);
+    b.kv = b.kv.map(([k, v]) => [k, migrateKVV1(k, v)]);
+  }
   await restoreAll({ players: b.players, games: b.games, kv: b.kv });
   return { players: b.players.length, games: b.games.length };
 }

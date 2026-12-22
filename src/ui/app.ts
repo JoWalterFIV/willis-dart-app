@@ -1,7 +1,7 @@
 // App-weiter Zustand: Einstellungen, Theme, Update-Hinweis
 import { getSettings, saveSettings, type AppSettings, listPlayers, type DumpData } from '../storage/db';
 import type { Player } from '../core/dart';
-import { setFeedbackSettings } from './feedback';
+import { setHapticSettings } from './haptics';
 import { h } from './dom';
 import { t } from '../i18n';
 import { currentRoute } from './router';
@@ -13,7 +13,7 @@ let settings: AppSettings;
 export async function initSettings() {
   settings = await getSettings();
   applyTheme();
-  setFeedbackSettings(settings);
+  setHapticSettings(settings);
 }
 
 export function appSettings(): AppSettings {
@@ -24,7 +24,7 @@ export async function updateSettings(patch: Partial<AppSettings>) {
   settings = { ...settings, ...patch };
   await saveSettings(settings);
   applyTheme();
-  setFeedbackSettings(settings);
+  setHapticSettings(settings);
 }
 
 export function applyTheme() {

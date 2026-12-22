@@ -6,6 +6,8 @@ export interface X01Stats {
   games: number;
   wins: number;
   legsWon: number;
+  /** Gespielte Legs (mit mindestens einer Aufnahme). */
+  legsPlayed: number;
   average: number;
   first9: number;
   checkoutHits: number;
@@ -25,7 +27,7 @@ function x01Meta(m: unknown): X01TurnMeta {
 
 export function x01Stats(games: GameRecord[], playerId: string): X01Stats {
   const st: X01Stats = {
-    games: 0, wins: 0, legsWon: 0, average: 0, first9: 0, checkoutHits: 0, checkoutAttempts: 0, checkoutQuote: 0,
+    games: 0, wins: 0, legsWon: 0, legsPlayed: 0, average: 0, first9: 0, checkoutHits: 0, checkoutAttempts: 0, checkoutQuote: 0,
     highestCheckout: 0, count100: 0, count140: 0, count180: 0, bestLeg: null, series: [],
   };
   let pts = 0, darts = 0, f9pts = 0, f9darts = 0;
@@ -63,6 +65,7 @@ export function x01Stats(games: GameRecord[], playerId: string): X01Stats {
         if (st.bestLeg === null || ld < st.bestLeg) st.bestLeg = ld;
       }
     }
+    st.legsPlayed += legVisits.size;
     pts += gp;
     darts += gd;
     if (gd) st.series.push({ t: g.finishedAt, avg: (gp / gd) * 3 });

@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { AI_SIGMA, AI_TARGET_AVERAGE, simulateAverage, seededRng, chooseX01Target, aiDoubleDart } from '../src/core/ai';
-import { dartLabel, type AILevel } from '../src/core/dart';
+import {
+  AI_PROFILES, simulateLevel, seededRng, chooseX01Target, chooseX01TargetForLevel, aiDoubleDart, visitForm,
+  levelBelowAverage, aiLevelLabel, LEGACY_LEVEL_MAP, clampLevel,
+} from '../src/core/ai';
+import { AI_LEVELS, dartLabel, type AILevel } from '../src/core/dart';
 
 describe('KI-Zielwahl', () => {
   it('Scoring auf T20, Checkout-Weg im Finish, Setup auf gutes Double', () => {
@@ -15,15 +18,71 @@ describe('KI-Zielwahl', () => {
     // Double-In: zuerst Double
     expect(chooseX01Target(501, 3, 'double', false).ring).toBe('D');
   });
+
+  it('Starke Stufen wählen immer optimal, schwache nicht immer', () => {
+    const rng = seededRng(3);
+    for (let i = 0; i < 200; i++) expect(dartLabel(chooseX01TargetForLevel(501, 3, 'double', true, 8, rng))).toBe('T20');
+    let wrong = 0;
+    for (let i = 0; i < 1000; i++) if (dartLabel(chooseX01TargetForLevel(501, 3, 'double', true, 1, rng)) !== 'T20') wrong++;
+    expect(wrong).toBeGreaterThan(200);
+    expect(wrong).toBeLessThan(400);
+    // Auf dem Doppel wirft auch Stufe 1 aufs Doppel
+    for (let i = 0; i < 100; i++) expect(dartLabel(chooseX01TargetForLevel(32, 3, 'double', true, 1, rng))).toBe('D16');
+  });
+
+  it('Formfaktor pro Aufnahme: deterministisch, um 1 streuend', () => {
+    expect(visitForm('g1:ai:4')).toBe(visitForm('g1:ai:4'));
+    const forms = Array.from({ length: 500 }, (_, i) => visitForm(`x:${i}`));
+    const mean = forms.reduce((a, b) => a + b, 0) / forms.length;
+    expect(mean).toBeGreaterThan(0.95);
+    expect(mean).toBeLessThan(1.06);
+    expect(Math.min(...forms)).toBeLessThan(0.9);
+    expect(Math.max(...forms)).toBeGreaterThan(1.1);
+  });
 });
 
-describe('KI-Kalibrierung (3-Dart-Average 501 Double-Out)', () => {
-  for (const lvl of [1, 2, 3, 4, 5] as AILevel[]) {
-    it(`Stufe ${lvl} ≈ ${AI_TARGET_AVERAGE[lvl]}`, () => {
-      const avg = simulateAverage(AI_SIGMA[lvl], 400, seededRng(1000 + lvl));
-      expect(Math.abs(avg - AI_TARGET_AVERAGE[lvl])).toBeLessThan(5);
+describe('KI-Stufen', () => {
+  it('10 Stufen mit Bezeichnung, streng aufsteigende Ziel-Averages', () => {
+    expect(AI_LEVELS.length).toBe(10);
+    expect(aiLevelLabel(3)).toBe('Stufe 3 – Kneipe (Ø ~26)');
+    for (let i = 1; i < AI_LEVELS.length; i++) {
+      expect(AI_PROFILES[AI_LEVELS[i]].targetAverage).toBeGreaterThan(AI_PROFILES[AI_LEVELS[i - 1]].targetAverage);
+      expect(AI_PROFILES[AI_LEVELS[i]].sigma).toBeLessThan(AI_PROFILES[AI_LEVELS[i - 1]].sigma);
+    }
+  });
+
+  it('„Wie ich" schlägt die Stufe knapp unter dem eigenen Average vor', () => {
+    expect(levelBelowAverage(10)).toBe(1);
+    expect(levelBelowAverage(27.5)).toBe(3);
+    expect(levelBelowAverage(33)).toBe(4);
+    expect(levelBelowAverage(120)).toBe(10);
+  });
+
+  it('Alte Skala → neue Skala', () => {
+    expect(LEGACY_LEVEL_MAP).toEqual({ 1: 4, 2: 6, 3: 7, 4: 8, 5: 9 });
+    expect(clampLevel(0)).toBe(1);
+    expect(clampLevel(11)).toBe(10);
+  });
+});
+
+describe('KI-Kalibrierung (Simulation 501 Double-Out, fester Seed)', () => {
+  const results = new Map<AILevel, number>();
+  for (const lvl of AI_LEVELS) {
+    it(`Stufe ${lvl} ≈ Ø ${AI_PROFILES[lvl].targetAverage} (±10 %)`, () => {
+      const r = simulateLevel(lvl, 300, seededRng(1000 + lvl));
+      results.set(lvl, r.average);
+      const target = AI_PROFILES[lvl].targetAverage;
+      expect(Math.abs(r.average - target) / target).toBeLessThan(0.1);
     });
   }
+  it('Stufen sind streng aufsteigend', () => {
+    for (let i = 1; i < AI_LEVELS.length; i++) expect(results.get(AI_LEVELS[i])!).toBeGreaterThan(results.get(AI_LEVELS[i - 1])!);
+  });
+  it('Stufe 1 braucht rund 100 Pfeile pro Leg', () => {
+    const r = simulateLevel(1, 300, seededRng(7));
+    expect(r.dartsPerLeg).toBeGreaterThan(85);
+    expect(r.dartsPerLeg).toBeLessThan(115);
+  });
   it('Stärke wirkt auf die Doppelquote', () => {
     const rate = (lvl: AILevel) => {
       const rng = seededRng(lvl);
@@ -31,8 +90,8 @@ describe('KI-Kalibrierung (3-Dart-Average 501 Double-Out)', () => {
       for (let i = 0; i < 4000; i++) if (aiDoubleDart(16, lvl, false, rng).hit) hits++;
       return hits / 4000;
     };
-    const r1 = rate(1), r3 = rate(3), r5 = rate(5);
-    expect(r1).toBeLessThan(r3);
-    expect(r3).toBeLessThan(r5);
+    const r1 = rate(1), r5 = rate(5), r10 = rate(10);
+    expect(r1).toBeLessThan(r5);
+    expect(r5).toBeLessThan(r10);
   });
 });

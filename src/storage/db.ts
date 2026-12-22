@@ -1,11 +1,18 @@
 // IndexedDB-Wrapper (gekapselt), basiert auf idb
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import type { AILevel, GameRecord, Player } from '../core/dart';
+import { migrateKVV1, migratePlayerV1 } from './migrate';
 
 export interface AppSettings {
   inputMode: 'keypad' | 'board';
+  /** Signaltöne bei Ereignissen (Bust, Checkout …). */
   sound: boolean;
+  /** Kurzer Klick-Ton bei jedem Tipp. */
+  clickTone: boolean;
   vibration: boolean;
+  vibrationStrength: 'weak' | 'normal' | 'strong';
+  /** iOS: Haptik-Tick beim Berühren (schneller) oder beim Loslassen (zuverlässiger). */
+  iosHapticOn: 'down' | 'up';
   aiAnimation: boolean;
   theme: 'system' | 'dark' | 'light';
   magnifier: boolean;
@@ -15,7 +22,10 @@ export interface AppSettings {
 export const DEFAULT_SETTINGS: AppSettings = {
   inputMode: 'keypad',
   sound: false,
+  clickTone: false,
   vibration: true,
+  vibrationStrength: 'normal',
+  iosHapticOn: 'down',
   aiAnimation: true,
   theme: 'system',
   magnifier: true,
@@ -28,17 +38,35 @@ interface DartDB extends DBSchema {
   kv: { key: string; value: unknown };
 }
 
-const DB_NAME = 'willis-dart-app';
+export const DB_NAME = 'willis-dart-app';
+/** Schema-Version: 1 = Erstversion, 2 = KI-Stufen 1–10. */
+export const DB_VERSION = 2;
 let dbp: Promise<IDBPDatabase<DartDB>> | null = null;
 
 function db(): Promise<IDBPDatabase<DartDB>> {
   if (!dbp) {
-    dbp = openDB<DartDB>(DB_NAME, 1, {
-      upgrade(d) {
-        d.createObjectStore('players', { keyPath: 'id' });
-        const g = d.createObjectStore('games', { keyPath: 'id' });
-        g.createIndex('startedAt', 'startedAt');
-        d.createObjectStore('kv');
+    dbp = openDB<DartDB>(DB_NAME, DB_VERSION, {
+      async upgrade(d, oldVersion, _newVersion, tx) {
+        if (oldVersion < 1) {
+          d.createObjectStore('players', { keyPath: 'id' });
+          const g = d.createObjectStore('games', { keyPath: 'id' });
+          g.createIndex('startedAt', 'startedAt');
+          d.createObjectStore('kv');
+        }
+        if (oldVersion >= 1 && oldVersion < 2) {
+          // Migration KI-Stufen: alte Skala 1–5 → neue Skala (1→4, 2→6, 3→7, 4→8, 5→9)
+          const ps = tx.objectStore('players');
+          for (const p of await ps.getAll()) {
+            const m = migratePlayerV1(p);
+            if (m !== p) await ps.put(m);
+          }
+          const kv = tx.objectStore('kv');
+          for (const k of await kv.getAllKeys()) {
+            const v = await kv.get(k);
+            const m = migrateKVV1(String(k), v);
+            if (m !== v) await kv.put(m, k);
+          }
+        }
       },
     });
   }
@@ -70,8 +98,15 @@ export async function savePlayer(p: Player): Promise<void> {
   await (await db()).put('players', p);
 }
 
+let lastCreated = 0;
+/** Streng steigender Zeitstempel (Reihenfolge bleibt auch bei Anlage in derselben Millisekunde eindeutig). */
+function createdStamp(): number {
+  lastCreated = Math.max(Date.now(), lastCreated + 1);
+  return lastCreated;
+}
+
 export async function createPlayer(name: string, color: string): Promise<Player> {
-  const p: Player = { id: uid(), name: name.trim(), color, isAI: false, createdAt: Date.now() };
+  const p: Player = { id: uid(), name: name.trim(), color, isAI: false, createdAt: createdStamp() };
   await savePlayer(p);
   return p;
 }
@@ -81,12 +116,17 @@ export async function deletePlayer(id: string): Promise<void> {
   await (await db()).delete('players', id);
 }
 
-/** Feste KI-Spieler je Stärke (werden bei Bedarf angelegt). */
+/**
+ * Feste KI-Spieler je Stufe (werden bei Bedarf angelegt).
+ * Migrierte KI-Spieler der alten Skala (IDs ai-1 … ai-5) werden über ihre neue Stufe wiederverwendet;
+ * neue bekommen die ID ai-L<Stufe>, damit es keine Verwechslung mit den alten IDs gibt.
+ */
 export async function getAIPlayer(level: AILevel): Promise<Player> {
-  const id = `ai-${level}`;
-  const existing = await getPlayer(id);
+  const all = await (await db()).getAll('players');
+  const existing = all.filter((p) => p.isAI && p.aiLevel === level).sort((a, b) => a.createdAt - b.createdAt)[0];
   if (existing) return existing;
-  const p: Player = { id, name: `KI Stufe ${level}`, color: '#a371f7', isAI: true, aiLevel: level, createdAt: Date.now() };
+  const id = `ai-L${level}`;
+  const p: Player = { id, name: `KI Stufe ${level}`, color: '#a371f7', isAI: true, aiLevel: level, createdAt: createdStamp() };
   await savePlayer(p);
   return p;
 }

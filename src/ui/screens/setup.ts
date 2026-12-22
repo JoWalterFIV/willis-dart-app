@@ -1,7 +1,11 @@
 import { h, header, toast } from '../dom';
 import { t } from '../../i18n';
-import { listPlayers, getKV, setKV, getAIPlayer, saveGame, uid } from '../../storage/db';
-import type { AILevel, GameMode, Player } from '../../core/dart';
+import { listPlayers, listGames, getKV, setKV, getAIPlayer, saveGame, uid } from '../../storage/db';
+import { AI_LEVELS, type AILevel, type GameMode, type GameRecord, type Player } from '../../core/dart';
+import { aiLevelLabel, clampLevel, levelBelowAverage } from '../../core/ai';
+import { adaptiveKey, adaptiveOf, type AdaptiveInfo } from '../../core/adaptive';
+import { x01Stats } from '../../core/stats';
+import { fmt } from '../dom';
 import { DEFAULT_X01, type X01Settings } from '../../core/x01';
 import { DEFAULT_DOUBLE_ROUND, type DoubleRoundSettings } from '../../core/doubleRound';
 import { DEFAULT_BOBS27, type Bobs27Settings } from '../../core/bobs27';
@@ -14,6 +18,7 @@ interface SetupState {
   selected: string[]; // menschliche Spieler in Reihenfolge
   aiOn: boolean;
   aiLevel: AILevel;
+  aiAdaptive: boolean;
 }
 
 const DEFAULTS: Record<GameMode, SetupState['settings']> = {
@@ -28,8 +33,25 @@ export async function loadSetup(mode: GameMode): Promise<SetupState> {
     settings: { ...DEFAULTS[mode], ...(saved?.settings ?? {}) },
     selected: saved?.selected ?? [],
     aiOn: saved?.aiOn ?? false,
-    aiLevel: saved?.aiLevel ?? 3,
+    aiLevel: clampLevel(saved?.aiLevel ?? 3),
+    aiAdaptive: saved?.aiAdaptive ?? false,
   };
+}
+
+/** Gespeicherte mitwachsende Stufe eines Spielers. */
+export async function adaptiveLevelFor(humanId: string, fallback: AILevel): Promise<AILevel> {
+  const v = await getKV<number>(adaptiveKey(humanId));
+  return typeof v === 'number' ? clampLevel(v) : fallback;
+}
+
+/** Revanche: bei „Mitwachsend" mit der inzwischen erreichten Stufe. */
+export async function rematch(g: GameRecord) {
+  const ad = adaptiveOf(g.settings);
+  if (!ad) return startGame(g.mode, g.settings, g.playerIds);
+  const lvl = await adaptiveLevelFor(ad.humanId, ad.startLevel);
+  const ai = await getAIPlayer(lvl);
+  const aiAdaptive: AdaptiveInfo = { humanId: ad.humanId, aiId: ai.id, startLevel: lvl };
+  return startGame(g.mode, { ...g.settings, aiAdaptive }, g.playerIds.map((id) => (id === ad.aiId ? ai.id : id)));
 }
 
 /** Startet ein Spiel mit gegebenen Einstellungen und Teilnehmer-IDs. */
@@ -61,6 +83,7 @@ export async function setupScreen(root: HTMLElement, params: string[]) {
   const mode = (params[0] as GameMode) || 'x01';
   if (!['x01', 'doubleRound', 'bobs27'].includes(mode)) return go('home', true);
   let players: Player[] = await listPlayers();
+  const games = await listGames();
   const st = await loadSetup(mode);
   st.selected = st.selected.filter((id) => players.some((p) => p.id === id));
   if (st.selected.length === 0 && players.length > 0) st.selected = [players[0].id];
@@ -69,6 +92,10 @@ export async function setupScreen(root: HTMLElement, params: string[]) {
   root.append(header(`${t('setup.title')}: ${t(`mode.${mode}`)}`), body);
 
   const total = () => st.selected.length + (st.aiOn ? 1 : 0);
+
+  // Mitwachsende Stufen der Spieler (vorab geladen)
+  const adaptiveLevels = new Map<string, AILevel>();
+  for (const p of players) adaptiveLevels.set(p.id, await adaptiveLevelFor(p.id, st.aiLevel));
 
   const render = () => {
     body.replaceChildren();
@@ -179,15 +206,45 @@ export async function setupScreen(root: HTMLElement, params: string[]) {
       render();
     }));
     if (st.aiOn) {
-      body.append(h('div', { class: 'field', style: 'margin-top: 8px' }, h('span', { class: 'label' }, t('setup.aiLevel')),
-        segmented(([1, 2, 3, 4, 5] as AILevel[]).map((l) => ({ label: String(l), value: l })), st.aiLevel, (v) => { st.aiLevel = v; render(); }, t('setup.aiLevel')),
+      const single = st.selected.length === 1 ? players.find((p) => p.id === st.selected[0]) : undefined;
+      const adaptiveOn = st.aiAdaptive && !!single;
+      const shown = adaptiveOn ? adaptiveLevels.get(single!.id) ?? st.aiLevel : st.aiLevel;
+      const pick = (v: AILevel) => {
+        if (adaptiveOn) {
+          adaptiveLevels.set(single!.id, v);
+          void setKV(adaptiveKey(single!.id), v);
+        } else st.aiLevel = v;
+        render();
+      };
+      body.append(h('div', { class: 'field', style: 'margin-top: 8px' },
+        h('span', { class: 'label' }, adaptiveOn ? t('setup.aiAdaptiveCurrent', { name: single!.name }) : t('setup.aiLevel')),
+        h('div', { class: 'seg levels' }, AI_LEVELS.map((l) =>
+          h('button', {
+            class: `btn ${l === shown ? 'active' : ''}`, type: 'button', role: 'radio', 'aria-checked': String(l === shown),
+            'aria-label': aiLevelLabel(l), onclick: () => pick(l),
+          }, String(l)))),
+        h('div', { class: 'level-label', 'aria-live': 'polite' }, aiLevelLabel(shown)),
       ));
+      // „Wie ich": ab 10 gespeicherten X01-Legs
+      const me = single ?? players.find((p) => p.id === st.selected[0]);
+      if (me) {
+        const xs = x01Stats(games, me.id);
+        if (xs.legsPlayed >= 10) {
+          const sug = levelBelowAverage(xs.average);
+          body.append(h('div', { class: 'stack', style: 'margin-top: 8px; gap: 4px' },
+            h('button', { class: 'btn block', type: 'button', onclick: () => pick(sug) }, t('setup.likeMe', { label: aiLevelLabel(sug) })),
+            h('div', { class: 'muted small center' }, t('setup.likeMeHint', { avg: fmt(xs.average), legs: xs.legsPlayed })),
+          ));
+        }
+      }
+      body.append(toggle(t('setup.aiAdaptive'), st.aiAdaptive, (v) => { st.aiAdaptive = v; render(); }));
+      if (st.aiAdaptive && !single) body.append(h('p', { class: 'muted small', style: 'margin:4px 0 0' }, t('setup.aiAdaptiveHint')));
     }
 
     // Anwurf
     if (mode === 'x01' && total() > 1) {
       const x = s as X01Settings;
-      const names = [...st.selected.map((id) => players.find((p) => p.id === id)!.name), ...(st.aiOn ? [`KI ${st.aiLevel}`] : [])];
+      const names = [...st.selected.map((id) => players.find((p) => p.id === id)!.name), ...(st.aiOn ? ['KI'] : [])];
       if (x.startingPlayer >= names.length) x.startingPlayer = 0;
       body.append(h('div', { class: 'field', style: 'margin-top: 12px' }, h('span', { class: 'label' }, t('setup.starter')),
         segmented(names.map((n, i) => ({ label: n, value: i })), x.startingPlayer, (v) => { x.startingPlayer = v; render(); }, t('setup.starter')),
@@ -202,8 +259,18 @@ export async function setupScreen(root: HTMLElement, params: string[]) {
           if (total() > 4) return toast(t('setup.tooMany'));
           await setKV(`setup:${mode}`, st);
           const ids = [...st.selected];
-          if (st.aiOn) ids.push((await getAIPlayer(st.aiLevel)).id);
-          const settings = { ...st.settings };
+          const settings: SetupState['settings'] & { aiAdaptive?: AdaptiveInfo } = { ...st.settings };
+          if (st.aiOn) {
+            const adaptiveOn = st.aiAdaptive && st.selected.length === 1;
+            const humanId = st.selected[0];
+            const lvl = adaptiveOn ? adaptiveLevels.get(humanId) ?? st.aiLevel : st.aiLevel;
+            const ai = await getAIPlayer(lvl);
+            ids.push(ai.id);
+            if (adaptiveOn) {
+              await setKV(adaptiveKey(humanId), lvl);
+              settings.aiAdaptive = { humanId, aiId: ai.id, startLevel: lvl };
+            }
+          }
           if (mode === 'x01') (settings as X01Settings).startingPlayer = Math.min((settings as X01Settings).startingPlayer, ids.length - 1);
           await startGame(mode, settings, ids);
         },

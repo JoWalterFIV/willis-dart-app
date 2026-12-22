@@ -2,7 +2,9 @@
 
 Dart-Scoring als installierbare Progressive Web App – läuft komplett offline, ohne Backend, alle Daten lokal auf dem Gerät.
 
-**Spielmodi:** X01 (301/501/701/901/frei, Double-In, Single/Double/Master-Out, Legs/Sets, 1–4 Spieler), Double-Round (Halbierungs-Doppel-Training), Bob's 27. In allen Modi optional ein KI-Gegner (Stärke 1–5).
+**Spielmodi:** X01 (301/501/701/901/frei, Double-In, Single/Double/Master-Out, Legs/Sets, 1–4 Spieler), Double-Round (Halbierungs-Doppel-Training), Bob's 27. In allen Modi optional ein KI-Gegner (10 Stufen von „Anfänger“ Ø ~15 bis „Profi“ Ø ~100, optional „Mitwachsend“).
+
+**Feedback:** Jeder Knopf gibt sofort Haptik (Android: Vibration, iPhone ab iOS 18: System-Tick), Ereignisse wie Bust/Checkout/Sieg haben eigene Muster. Stärke, Klick-Ton und Signaltöne sind in den Einstellungen wählbar.
 
 ## Installation auf dem Handy
 
@@ -22,7 +24,9 @@ Jeder Push auf `main` baut, testet und veröffentlicht die App über GitHub Page
 ```bash
 npm install
 npm run dev       # Entwicklungsserver
-npm test          # Vitest (gesamte Spiellogik, Storage, KI-Kalibrierung)
+npm test          # Vitest (gesamte Spiellogik, Storage, Migration, KI-Kalibrierung)
+npm run ai:report # KI-Report: 2.000 simulierte Legs je Stufe (Average, Doppelquote, Pfeile/Leg)
+npm run ai:calibrate # σ je Stufe neu kalibrieren (Ausgabe für AI_PROFILES)
 npm run build     # Icons erzeugen, Typecheck, Produktions-Build nach dist/
 npm run preview   # Build lokal ansehen (inkl. Service Worker)
 ```
@@ -32,9 +36,9 @@ npm run preview   # Build lokal ansehen (inkl. Service Worker)
 ```
 src/core/      reine Spiellogik (kein DOM): board, dart, x01, checkout, doubleRound, bobs27, ai, stats, engine
 src/storage/   IndexedDB-Wrapper (idb) und JSON-Backup
-src/ui/        Screens, Komponenten (Keypad, Dartscheibe, Diagramme), Router, Styles
+src/ui/        Screens, Komponenten (Keypad, Dartscheibe, Diagramme), Router, Styles, haptics.ts (zentrale Haptik)
 src/i18n/      alle Texte zentral (de.ts)
-scripts/       Icon-Generierung aus public/willis-dart-icon.svg
+scripts/       Icon-Generierung, KI-Report/-Kalibrierung (laufen direkt mit Node via ts-hooks.mjs)
 tests/         Vitest
 ```
 
@@ -42,4 +46,8 @@ Spiele werden ereignisbasiert (pfeilgenau) gespeichert; der Spielstand wird jewe
 
 ### KI-Kalibrierung
 
-Die KI zielt auf echte Board-Koordinaten (mm) und streut normalverteilt. σ je Stufe (siehe `src/core/ai.ts`) ist per Simulation (501 Double-Out) auf 3-Dart-Averages von ca. 30/45/60/75/90 eingestellt; `tests/ai.test.ts` prüft das.
+Die KI zielt auf echte Board-Koordinaten (mm) und streut normalverteilt, vertikal 20 % stärker als horizontal; pro Aufnahme schwankt die Form leicht (σ × e^N(0; 0,12)). Schwache Stufen (1–3) werfen beim Scoring öfter auf falsche Ziele und wählen im Finish nicht immer den besten Weg. σ je Stufe steht in `AI_PROFILES` (`src/core/ai.ts`) und ist per Simulation (501 Double-Out) auf die Ziel-Averages kalibriert; `tests/ai.test.ts` prüft jede Stufe (±10 %, fester Seed) und die strenge Reihenfolge.
+
+### Datenbank-Schema
+
+IndexedDB-Version 2 (seit App 0.2.0): Die KI-Stufen der alten Skala 1–5 werden beim ersten Start auf die neue Skala abgebildet (1→4, 2→6, 3→7, 4→8, 5→9). Dasselbe passiert beim Import alter Backups. Test: `tests/migration.test.ts`.

@@ -5,7 +5,7 @@ import { computeState, undoToHuman } from '../../core/engine';
 import { x01Stats, doubleRoundStats } from '../../core/stats';
 import { doubleTargetLabel } from '../../core/dart';
 import { playerMap, playerName } from '../app';
-import { startGame } from './setup';
+import { rematch } from './setup';
 import { go } from '../router';
 
 export async function resultScreen(root: HTMLElement, params: string[]) {
@@ -69,7 +69,7 @@ export async function resultScreen(root: HTMLElement, params: string[]) {
 
   root.append(
     h('div', { class: 'stack', style: 'margin-top: auto; padding-top: 20px' },
-      h('button', { class: 'btn big primary block', onclick: () => void startGame(g.mode, g.settings, g.playerIds) }, `↻ ${t('result.rematch')}`),
+      h('button', { class: 'btn big primary block', onclick: () => void rematch(g) }, `↻ ${t('result.rematch')}`),
       h('a', { class: 'btn big block', href: '#/' }, t('result.menu')),
       h('button', {
         class: 'btn ghost block',

@@ -1,15 +1,66 @@
-// KI-Gegner: Zielwahl + normalverteilte Streuung auf echter Board-Geometrie
-import { type AILevel, type Dart, dartValue, type DoubleTarget, doubleTargetDart, hitsDoubleTarget, S, T, SB, DB, D } from './dart';
+// KI-Gegner: Zielwahl + normalverteilte Streuung (x/y getrennt) auf echter Board-Geometrie
+import { type AILevel, AI_LEVELS, type Dart, dartValue, type DoubleTarget, doubleTargetDart, hitsDoubleTarget, S, T, SB, DB, D } from './dart';
 import { aimPoint, segmentAt } from './board';
-import { checkoutRoute, type OutMode } from './checkout';
-import { applyX01, initX01, type X01State, DEFAULT_X01 } from './x01';
+import { checkoutRoute, isOneDartFinish, type OutMode } from './checkout';
+import { applyX01, initX01, DEFAULT_X01, type X01State } from './x01';
 
 export type Rng = () => number;
 
-/** Streuung σ (mm) je Stärke – per Simulation kalibriert (siehe tests/ai.test.ts). */
-export const AI_SIGMA: Record<AILevel, number> = { 1: 28, 2: 18, 3: 13, 4: 10, 5: 7.6 };
+export interface AIProfile {
+  name: string;
+  /** Zielwerte (Average maßgeblich, Rest Richtwerte). */
+  targetAverage: number;
+  targetDoubleRate: number;
+  targetDartsPerLeg: number;
+  /** Ziel-MPR im Cricket (Richtwert). */
+  targetMPR: number;
+  /** Streuung horizontal (mm); vertikal = sigma × SIGMA_Y_FACTOR. Per Simulation kalibriert (npm run ai:calibrate). */
+  sigma: number;
+  /** Wahrscheinlichkeit, beim Scoring auf ein „falsches" Ziel zu werfen. */
+  wrongTarget: number;
+  /** Wahrscheinlichkeit, im Finish/Setup nicht den optimalen Weg zu wählen. */
+  subOptimal: number;
+  /** Wahrscheinlichkeit, im Cricket die Strategie zu ignorieren (zufällige Feldwahl). */
+  randomField: number;
+}
 
-export const AI_TARGET_AVERAGE: Record<AILevel, number> = { 1: 30, 2: 45, 3: 60, 4: 75, 5: 90 };
+/** Vertikale Streuung ist bei echten Spielern etwas größer. */
+export const SIGMA_Y_FACTOR = 1.2;
+/** Formschwankung pro Aufnahme: σ wird mit exp(N(0, FORM_SPREAD)) multipliziert. */
+export const FORM_SPREAD = 0.12;
+
+// prettier-ignore
+export const AI_PROFILES: Record<AILevel, AIProfile> = {
+  1:  { name: 'Anfänger',       targetAverage: 15,  targetDoubleRate: 0.03, targetDartsPerLeg: 100, targetMPR: 0.4, sigma: 48.4, wrongTarget: 0.30, subOptimal: 0.40, randomField: 0.3 },
+  2:  { name: 'Gelegenheit',    targetAverage: 20,  targetDoubleRate: 0.04, targetDartsPerLeg: 75,  targetMPR: 0.6, sigma: 38.4, wrongTarget: 0.20, subOptimal: 0.30, randomField: 0.3 },
+  3:  { name: 'Kneipe',         targetAverage: 26,  targetDoubleRate: 0.06, targetDartsPerLeg: 58,  targetMPR: 0.9, sigma: 29.9, wrongTarget: 0.10, subOptimal: 0.20, randomField: 0.3 },
+  4:  { name: 'Hobby',          targetAverage: 33,  targetDoubleRate: 0.09, targetDartsPerLeg: 46,  targetMPR: 1.2, sigma: 23.4, wrongTarget: 0,    subOptimal: 0,    randomField: 0.1 },
+  5:  { name: 'Vereinsneuling', targetAverage: 40,  targetDoubleRate: 0.13, targetDartsPerLeg: 38,  targetMPR: 1.5, sigma: 19.0, wrongTarget: 0,    subOptimal: 0,    randomField: 0.05 },
+  6:  { name: 'Vereinsspieler', targetAverage: 50,  targetDoubleRate: 0.18, targetDartsPerLeg: 30,  targetMPR: 1.9, sigma: 14.9, wrongTarget: 0,    subOptimal: 0,    randomField: 0 },
+  7:  { name: 'Liga',           targetAverage: 60,  targetDoubleRate: 0.23, targetDartsPerLeg: 25,  targetMPR: 2.3, sigma: 12.1, wrongTarget: 0,    subOptimal: 0,    randomField: 0 },
+  8:  { name: 'Stark',          targetAverage: 70,  targetDoubleRate: 0.28, targetDartsPerLeg: 21,  targetMPR: 2.7, sigma: 9.9,  wrongTarget: 0,    subOptimal: 0,    randomField: 0 },
+  9:  { name: 'Sehr stark',     targetAverage: 85,  targetDoubleRate: 0.35, targetDartsPerLeg: 18,  targetMPR: 3.1, sigma: 7.3,  wrongTarget: 0,    subOptimal: 0,    randomField: 0 },
+  10: { name: 'Profi',          targetAverage: 100, targetDoubleRate: 0.42, targetDartsPerLeg: 15,  targetMPR: 3.5, sigma: 5.5,  wrongTarget: 0,    subOptimal: 0,    randomField: 0 },
+};
+
+/** Abbildung der alten Skala (1–5, Ø 30/45/60/75/90) auf die neue. */
+export const LEGACY_LEVEL_MAP: Record<number, AILevel> = { 1: 4, 2: 6, 3: 7, 4: 8, 5: 9 };
+
+export function aiLevelLabel(level: AILevel): string {
+  const p = AI_PROFILES[level];
+  return `Stufe ${level} – ${p.name} (Ø ~${p.targetAverage})`;
+}
+
+/** Stufe, deren Average knapp unter dem gegebenen liegt (für „Wie ich"). */
+export function levelBelowAverage(avg: number): AILevel {
+  let best: AILevel = 1;
+  for (const l of AI_LEVELS) if (AI_PROFILES[l].targetAverage <= avg) best = l;
+  return best;
+}
+
+export function clampLevel(n: number): AILevel {
+  return Math.min(10, Math.max(1, Math.round(n))) as AILevel;
+}
 
 /** Deterministischer Zufallsgenerator (Mulberry32) für Tests. */
 export function seededRng(seed: number): Rng {
@@ -23,17 +74,37 @@ export function seededRng(seed: number): Rng {
   };
 }
 
-function gaussian(rng: Rng): number {
+function hashString(s: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return h >>> 0;
+}
+
+export function gaussian(rng: Rng): number {
   let u = 0;
   while (u === 0) u = rng();
   const v = rng();
   return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
 }
 
+/** Formfaktor einer Aufnahme (Multiplikator auf σ), aus Zufallszahl. */
+export function drawForm(rng: Rng): number {
+  return Math.exp(FORM_SPREAD * gaussian(rng));
+}
+
+/** Deterministischer Formfaktor für eine Aufnahme (gleich für alle Pfeile der Aufnahme, Undo-fest). */
+export function visitForm(key: string): number {
+  return drawForm(seededRng(hashString(key)));
+}
+
 /** Wirft auf ein Zielfeld; liefert das tatsächlich getroffene Segment. */
 export function throwAt(target: Dart, sigma: number, rng: Rng = Math.random): Dart {
   const p = aimPoint(target);
-  return segmentAt(p.x + gaussian(rng) * sigma, p.y + gaussian(rng) * sigma);
+  return segmentAt(p.x + gaussian(rng) * sigma, p.y + gaussian(rng) * sigma * SIGMA_Y_FACTOR);
+}
+
+export function levelSigma(level: AILevel, form = 1): number {
+  return AI_PROFILES[level].sigma * form;
 }
 
 const BOGEY = new Set([169, 168, 166, 165, 163, 162, 159]);
@@ -59,7 +130,9 @@ const SETUP_CANDIDATES: Dart[] = [
   SB,
 ];
 
-/** Zielwahl im X01. */
+const setupCache = new Map<string, Dart>();
+
+/** Zielwahl im X01 (optimal). */
 export function chooseX01Target(rem: number, dartsLeft: number, mode: OutMode, isIn: boolean): Dart {
   if (!isIn) return D(20);
   const route = checkoutRoute(rem, dartsLeft, mode);
@@ -69,6 +142,9 @@ export function chooseX01Target(rem: number, dartsLeft: number, mode: OutMode, i
     return T(20);
   }
   // Setup-Wurf: Rest so stellen, dass ein gutes Double bleibt
+  const key = `${rem}:${mode}`;
+  const cached = setupCache.get(key);
+  if (cached) return cached;
   let best: Dart = T(20);
   let bestScore = Infinity;
   for (const c of SETUP_CANDIDATES) {
@@ -81,38 +157,83 @@ export function chooseX01Target(rem: number, dartsLeft: number, mode: OutMode, i
       best = c;
     }
   }
+  setupCache.set(key, best);
   return best;
 }
 
-export function aiX01Dart(s: X01State, level: AILevel, rng: Rng = Math.random): Dart {
+const WRONG_SCORING: Dart[] = [S(20), S(19), S(18), T(19), S(5), S(1)];
+
+/** Naiver Finish-Versuch eines schwachen Spielers: grob „irgendwas Großes" oder direkt aufs Doppel. */
+function naiveFinishTarget(rem: number, mode: OutMode, rng: Rng): Dart {
+  if (mode !== 'single' && rem <= 40 && rem % 2 === 0) return D(rem / 2);
+  if (rem === 50) return DB;
+  if (rem > 60) return S(20);
+  // „irgendeine" Zahl werfen, ohne auf den Rest zu achten
+  return S(1 + Math.floor(rng() * 20));
+}
+
+/** Zielwahl im X01 je Stufe (schwache Stufen entscheiden nicht immer optimal). */
+export function chooseX01TargetForLevel(rem: number, dartsLeft: number, mode: OutMode, isIn: boolean, level: AILevel, rng: Rng): Dart {
+  const prof = AI_PROFILES[level];
+  if (!isIn) return D(20);
+  const optimal = chooseX01Target(rem, dartsLeft, mode, isIn);
+  if (rem > 170) {
+    if (prof.wrongTarget > 0 && rng() < prof.wrongTarget) return WRONG_SCORING[Math.floor(rng() * WRONG_SCORING.length)];
+    return optimal;
+  }
+  if (prof.subOptimal > 0 && !isOneDartFinish(rem, mode) && rng() < prof.subOptimal) return naiveFinishTarget(rem, mode, rng);
+  return optimal;
+}
+
+export function aiX01Dart(s: X01State, level: AILevel, rng: Rng = Math.random, form = 1): Dart {
   const p = s.players[s.current];
-  const target = chooseX01Target(p.remaining, 3 - s.visitDarts.length, s.settings.outMode, p.isIn);
-  return throwAt(target, AI_SIGMA[level], rng);
+  const target = chooseX01TargetForLevel(p.remaining, 3 - s.visitDarts.length, s.settings.outMode, p.isIn, level, rng);
+  return throwAt(target, levelSigma(level, form), rng);
 }
 
 /** KI wirft auf ein vorgegebenes Doppel (Double-Round / Bob's 27). */
-export function aiDoubleDart(target: DoubleTarget, level: AILevel, sbCounts = false, rng: Rng = Math.random): { dart: Dart; hit: boolean } {
-  const dart = throwAt(doubleTargetDart(target), AI_SIGMA[level], rng);
+export function aiDoubleDart(target: DoubleTarget, level: AILevel, sbCounts = false, rng: Rng = Math.random, form = 1): { dart: Dart; hit: boolean } {
+  const dart = throwAt(doubleTargetDart(target), levelSigma(level, form), rng);
   return { dart, hit: hitsDoubleTarget(dart, target, sbCounts) };
 }
 
-/** Simuliert Einzelspieler-Legs 501 Double-Out und liefert den 3-Dart-Average. */
-export function simulateAverage(sigma: number, legs: number, rng: Rng): number {
-  let pts = 0, darts = 0;
+export interface X01SimResult {
+  average: number;
+  doubleRate: number;
+  dartsPerLeg: number;
+}
+
+/** Simuliert Einzelspieler-Legs 501 Double-Out mit dem vollen Stufen-Verhalten. */
+export function simulateLevel(level: AILevel, legs: number, rng: Rng, sigmaOverride?: number): X01SimResult {
+  let pts = 0, darts = 0, attempts = 0, checkouts = 0;
+  const prof = AI_PROFILES[level];
+  const sigma = sigmaOverride ?? prof.sigma;
   for (let l = 0; l < legs; l++) {
     const s = initX01({ ...DEFAULT_X01 }, ['ai']);
     let guard = 0;
-    while (!s.finished && guard++ < 600) {
+    let form = drawForm(rng);
+    let visits = s.turns.length;
+    while (!s.finished && guard++ < 2000) {
+      if (s.turns.length !== visits) {
+        visits = s.turns.length;
+        form = drawForm(rng);
+      }
       const p = s.players[0];
-      const target = chooseX01Target(p.remaining, 3 - s.visitDarts.length, 'double', p.isIn);
-      applyX01(s, { type: 'dart', dart: throwAt(target, sigma, rng) });
+      const target = chooseX01TargetForLevel(p.remaining, 3 - s.visitDarts.length, 'double', p.isIn, level, rng);
+      applyX01(s, { type: 'dart', dart: throwAt(target, sigma * form, rng) });
     }
     for (const t of s.turns) {
       pts += t.meta.scored;
       darts += t.meta.dartsThrown;
+      attempts += t.meta.doubleAttempts;
+      if (t.meta.checkout) checkouts++;
     }
   }
-  return (pts / darts) * 3;
+  return {
+    average: darts ? (pts / darts) * 3 : 0,
+    doubleRate: attempts ? checkouts / attempts : 0,
+    dartsPerLeg: legs ? darts / legs : 0,
+  };
 }
 
 export { DB };
