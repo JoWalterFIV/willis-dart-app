@@ -18,6 +18,8 @@ export interface AppSettings {
   aiAnim: 'off' | 'fast' | 'realistic';
   /** Flugtempo der animierten KI-Pfeile: Zeitlupe (0,42 s) oder echt (~0,15 s). */
   flightTempo: 'slowmo' | 'real';
+  /** Start-Animation beim Öffnen der App (T20, T20, Bouncer). */
+  splash: boolean;
   theme: 'system' | 'dark' | 'light';
   offlineReady: boolean;
 }
@@ -31,6 +33,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   iosHapticOn: 'down',
   aiAnim: 'realistic',
   flightTempo: 'slowmo',
+  splash: true,
   theme: 'system',
   offlineReady: false,
 };

@@ -1,8 +1,9 @@
 import './ui/styles.css';
 import { startRouter, route } from './ui/router';
 import { installHaptics } from './ui/haptics';
+import { showSplash } from './ui/splash';
 import { pruneOpenGames } from './storage/db';
-import { initSettings, renderUpdateBanner, setRegistration, setUpdater, signalNeedRefresh, updateSettings } from './ui/app';
+import { appSettings, initSettings, renderUpdateBanner, setRegistration, setUpdater, signalNeedRefresh, updateSettings } from './ui/app';
 import { homeScreen } from './ui/screens/home';
 import { playersScreen } from './ui/screens/players';
 import { setupScreen } from './ui/screens/setup';
@@ -25,6 +26,7 @@ async function boot() {
   route('settings', settingsScreen);
   route('help', helpScreen);
   startRouter(document.getElementById('app')!);
+  if (appSettings().splash) void showSplash();
   window.addEventListener('hashchange', renderUpdateBanner);
   registerServiceWorker();
 }

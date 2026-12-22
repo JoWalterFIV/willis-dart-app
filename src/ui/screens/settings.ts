@@ -30,7 +30,7 @@ export async function settingsScreen(root: HTMLElement) {
       await updateSettings(patch);
       void render();
     };
-    const sw = (label: string, key: 'sound' | 'clickTone' | 'plopSound' | 'vibration') =>
+    const sw = (label: string, key: 'sound' | 'clickTone' | 'plopSound' | 'vibration' | 'splash') =>
       h('label', { class: 'switch' }, h('span', null, label),
         h('input', { type: 'checkbox', checked: st[key], onchange: (e: Event) => void set({ [key]: (e.target as HTMLInputElement).checked }) }));
     const seg = <T extends string>(opts: [T, string][], cur: T, on: (v: T) => void, label: string) =>
@@ -81,6 +81,7 @@ export async function settingsScreen(root: HTMLElement) {
       st.aiAnim !== 'off' ? h('div', { class: 'field', style: 'margin-top:8px' }, h('span', { class: 'label' }, t('settings.flightTempo')),
         seg([['slowmo', t('settings.flightTempo.slowmo')], ['real', t('settings.flightTempo.real')]], st.flightTempo, (v) => void set({ flightTempo: v }), t('settings.flightTempo'))) : null,
       sw(t('settings.plopSound'), 'plopSound'),
+      sw(t('settings.splash'), 'splash'),
       h('h2', null, t('settings.theme')),
       seg([['system', t('settings.theme.system')], ['dark', t('settings.theme.dark')], ['light', t('settings.theme.light')]], st.theme, (v) => { void set({ theme: v }).then(applyTheme); }, t('settings.theme')),
       h('h2', null, t('settings.language')),

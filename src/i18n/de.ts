@@ -186,6 +186,7 @@ export const de = {
   'settings.aiAnim.realistic': 'Realistisch',
   'settings.aiAnimHint': 'Schnell: Scheibe mit kurzen Pausen (ca. 3 s pro Aufnahme). Realistisch: mit Zielen und Pausen wie am Board (ca. 11 s). Antippen spult vor.',
   'settings.flightTempo': 'Flugtempo',
+  'settings.splash': 'Start-Animation beim Öffnen',
   'settings.flightTempo.slowmo': 'Zeitlupe (0,4 s)',
   'settings.flightTempo.real': 'Echt (0,15 s)',
   'settings.plopSound': '„Plopp" bei jedem KI-Pfeil',
