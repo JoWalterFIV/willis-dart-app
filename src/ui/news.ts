@@ -7,6 +7,14 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '0.7.2',
+    date: '22.12.2026',
+    items: [
+      'Nach der KI-Aufnahme bleibt das Bild ca. 2 Sekunden länger stehen, bevor die Pfeile gezogen werden.',
+      'Dumpferes „Plopp".',
+    ],
+  },
+  {
     version: '0.7.1',
     date: '22.12.2026',
     items: [

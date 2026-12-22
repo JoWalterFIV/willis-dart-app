@@ -353,7 +353,8 @@ export function aiBoard(): AIBoard {
     },
     async pullOut() {
       cross.setAttribute('opacity', '0');
-      await wait(900);
+      // Bild der fertigen Aufnahme stehen lassen, dann Pfeile ziehen
+      await wait(2900);
       const list = [...darts.children, ...shadows.children];
       await tween(380, (t) => list.forEach((d) => d.setAttribute('opacity', String((d.parentNode === shadows ? 0.3 : 1) * (1 - t)))));
       darts.replaceChildren();

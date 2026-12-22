@@ -164,7 +164,7 @@ export function eventTone(kind: HapticKind) {
   else if (kind === 'win') tone(1320, 250, 0.08);
 }
 
-/** „Plopp" eines Pfeils im Board: kurzer, dumpfer Einschlag (Rauschen + tiefer Ton), lokal erzeugt. */
+/** „Plopp" eines Pfeils im Board: kurzer, dumpfer Einschlag (gefiltertes Rauschen + tiefer Ton), lokal erzeugt. */
 export function plop(volume = 1) {
   if (!cfg.plopSound) return;
   try {
@@ -180,24 +180,30 @@ export function plop(volume = 1) {
     noise.buffer = buf;
     const bp = c.createBiquadFilter();
     bp.type = 'bandpass';
-    bp.frequency.value = 1700;
-    bp.Q.value = 0.9;
+    bp.frequency.value = 650; // tiefer = dumpfer (vorher 1700 Hz)
+    bp.Q.value = 0.7;
     const ng = c.createGain();
-    ng.gain.value = 0.5 * volume;
-    noise.connect(bp).connect(ng).connect(c.destination);
+    ng.gain.value = 0.42 * volume;
+    // gemeinsamer Tiefpass nimmt die Höhen weg
+    const lp = c.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 1100;
+    lp.Q.value = 0.5;
+    lp.connect(c.destination);
+    noise.connect(bp).connect(ng).connect(lp);
     // tiefer „Plopp"-Körper mit Pitch-Abfall
     const o = c.createOscillator();
     const og = c.createGain();
     o.type = 'sine';
-    o.frequency.setValueAtTime(260, t0);
-    o.frequency.exponentialRampToValueAtTime(90, t0 + 0.08);
+    o.frequency.setValueAtTime(170, t0);
+    o.frequency.exponentialRampToValueAtTime(65, t0 + 0.09);
     og.gain.setValueAtTime(0.0001, t0);
-    og.gain.exponentialRampToValueAtTime(0.45 * volume, t0 + 0.004);
-    og.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.12);
-    o.connect(og).connect(c.destination);
+    og.gain.exponentialRampToValueAtTime(0.6 * volume, t0 + 0.005);
+    og.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.14);
+    o.connect(og).connect(lp);
     noise.start(t0);
     o.start(t0);
-    o.stop(t0 + 0.14);
+    o.stop(t0 + 0.16);
   } catch {
     /* ignorieren */
   }
