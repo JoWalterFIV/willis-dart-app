@@ -19,7 +19,7 @@ export default defineConfig({
         id: BASE,
         name: "Willi's Dart-App",
         short_name: "Willi's Darts",
-        description: 'Dart-Scoring: X01, Double-Round, Bob\'s 27 – komplett offline.',
+        description: 'Dart-Scoring: X01, Cricket, Double-Round, Bob\'s 27 – komplett offline.',
         lang: 'de',
         start_url: BASE,
         scope: BASE,

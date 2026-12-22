@@ -309,3 +309,27 @@ table.tbl th { color: var(--fg2); font-weight: 600; font-size: 0.85rem; }
   * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* ---------- Cricket ---------- */
+.cricket-board { display: grid; grid-template-columns: repeat(var(--ck-cols), 1fr); gap: 3px 4px; align-items: stretch; }
+.cricket-board .ck-head { background: var(--bg2); border: 1px solid var(--line); border-radius: 12px; padding: 6px 8px; min-width: 0; text-align: center; }
+.cricket-board .ck-head.active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
+.cricket-board .ck-head .pname { justify-content: center; font-size: 0.9rem; }
+.cricket-board .ck-head.ck-mid { background: transparent; border-color: transparent; color: var(--fg2); font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.cricket-board .ck-pts { font-size: clamp(1.8rem, 9vw, 2.8rem); font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.cricket-board .ck-field { display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 1.2rem; min-height: 34px; background: var(--bg3); border-radius: 8px; }
+.cricket-board .ck-field.dead { opacity: 0.3; text-decoration: line-through; }
+.cricket-board .ck-cell { display: flex; align-items: center; justify-content: center; min-height: 34px; font-size: 1.45rem; font-weight: 900; border-radius: 8px; color: var(--fg); }
+.cricket-board .ck-cell.active { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.cricket-board .ck-cell.m3 { color: var(--good); }
+.cricket-board .dead-wrap { opacity: 0.3; }
+.keypad.cricket-pad { grid-template-columns: repeat(3, 1fr); }
+.keypad.cricket-pad .btn { min-height: 50px; }
+.keypad.cricket-pad .btn.dead { opacity: 0.45; text-decoration: line-through; }
+.keypad .btn.small-txt { font-size: 1rem; }
+.field-bars { display: flex; flex-direction: column; gap: 6px; }
+.fbar { display: grid; grid-template-columns: 44px 1fr 92px; gap: 8px; align-items: center; font-variant-numeric: tabular-nums; }
+.fbar .fl { font-weight: 800; text-align: right; }
+.fbar .track { height: 14px; background: var(--bg3); border-radius: 7px; overflow: hidden; }
+.fbar .fill { display: block; height: 100%; background: var(--accent); border-radius: 7px; }
+.fbar .fv { font-size: 0.85rem; color: var(--fg2); }

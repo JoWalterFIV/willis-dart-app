@@ -19,7 +19,7 @@ export interface Player {
   createdAt: number;
 }
 
-export type GameMode = 'x01' | 'doubleRound' | 'bobs27';
+export type GameMode = 'x01' | 'doubleRound' | 'bobs27' | 'cricket';
 
 export interface Turn {
   playerId: string;

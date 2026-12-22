@@ -28,6 +28,8 @@ export const de = {
   'mode.doubleRound.desc': 'Halbierungs-Doppel-Training · 30 Pfeile',
   'mode.bobs27': "Bob's 27",
   'mode.bobs27.desc': 'Doppel-Training D1–D20 + Bull',
+  'mode.cricket': 'Cricket',
+  'mode.cricket.desc': '15–20 + Bull schließen · Standard, Cut-Throat, ohne Punkte',
 
   // Spieler
   'players.title': 'Spieler',
@@ -67,6 +69,13 @@ export const de = {
   'setup.needPlayer': 'Bitte mindestens einen menschlichen Spieler wählen.',
   'setup.tooMany': 'Maximal 4 Teilnehmer.',
   'setup.newPlayer': '+ Neuer Spieler',
+  'setup.variant': 'Variante',
+  'setup.variant.standard': 'Standard',
+  'setup.variant.cutthroat': 'Cut-Throat',
+  'setup.variant.noscore': 'Ohne Punkte',
+  'setup.variantHint.standard': 'Überzählige Marks bringen Punkte, solange ein Gegner das Feld offen hat. Wer alles zu hat und vorne liegt, gewinnt.',
+  'setup.variantHint.cutthroat': 'Überzählige Punkte gehen an die Gegner, die das Feld offen haben. Wer alles zu hat und die wenigsten Punkte, gewinnt.',
+  'setup.variantHint.noscore': 'Nur Schließen zählt – wer zuerst alles zu hat, gewinnt.',
 
   // Spiel
   'game.input.keypad': 'Keypad',
@@ -102,6 +111,9 @@ export const de = {
   'game.menu': 'Menü',
   'game.leaveConfirm': 'Zum Menü? Das Spiel bleibt gespeichert und kann fortgesetzt werden.',
   'game.score': 'Punkte',
+  'game.mpr': 'MPR',
+  'game.otherNumber': 'Andere Zahl',
+  'game.endVisit': 'Rest daneben',
 
   // Ergebnis
   'result.title': 'Ergebnis',
@@ -132,6 +144,14 @@ export const de = {
   'stats.hitRate': 'Trefferquote',
   'stats.reached': 'Bestes erreichtes Ziel',
   'stats.lastGame': 'Letztes Spiel',
+  'stats.mpr': 'MPR (Marks pro Runde)',
+  'stats.byVariant': 'Siege / Niederlagen',
+  'stats.fieldHits': 'Treffer pro Feld',
+  'stats.fieldHitsHint': 'Anteil aller Pfeile, die das Feld getroffen haben',
+  'stats.tripleRate': 'Anteil Triples',
+  'stats.highestRound': 'Höchste Runde (Marks)',
+  'stats.nineMarks': '9-Mark-Runden',
+  'stats.whiteHorse': 'White Horse',
 
   // Einstellungen
   'settings.title': 'Einstellungen',

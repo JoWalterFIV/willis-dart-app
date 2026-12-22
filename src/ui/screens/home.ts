@@ -5,7 +5,7 @@ import { playerMap, playerName } from '../app';
 import type { GameMode } from '../../core/dart';
 import { go } from '../router';
 
-const MODES: GameMode[] = ['x01', 'doubleRound', 'bobs27'];
+const MODES: GameMode[] = ['x01', 'cricket', 'doubleRound', 'bobs27'];
 
 export async function homeScreen(root: HTMLElement) {
   const open = await getOpenGame();

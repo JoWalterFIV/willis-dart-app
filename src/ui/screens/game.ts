@@ -7,9 +7,11 @@ import { x01LiveStats, x01Suggestion, type X01Event, type X01State } from '../..
 import { canCheckout, isValidVisitScore, isOneDartFinish } from '../../core/checkout';
 import { drCurrentTarget, DR_ROUNDS, DR_TARGETS, type DoubleRoundState, type DoubleRoundSettings } from '../../core/doubleRound';
 import { bobsCurrentTarget, type Bobs27State } from '../../core/bobs27';
+import { CRICKET_FIELDS, cricketMPR, isDead, markSymbol, type CricketEvent, type CricketState } from '../../core/cricket';
+import { aiCricketDart } from '../../core/cricketAI';
 import { aiDoubleDart, aiX01Dart, visitForm } from '../../core/ai';
 import { adaptiveKey, adaptiveLevel, adaptiveOf, legWinners } from '../../core/adaptive';
-import { keypad, visitPad } from '../components/keypad';
+import { cricketKeypad, keypad, visitPad } from '../components/keypad';
 import { dartboard } from '../components/dartboard';
 import { appSettings, playerMap, playerName, updateSettings } from '../app';
 import { feedbackEvent, type HapticKind } from '../haptics';
@@ -72,6 +74,9 @@ export async function gameScreen(root: HTMLElement, params: string[]) {
       if (e.type === 'dart' && ['D', 'T', 'DB'].includes(e.dart.ring)) return 'strong';
       const lt = st.s.turns[st.s.turns.length - 1];
       if (e.type === 'dart' && lt && before.s.turns.length !== st.s.turns.length && lt.meta.scored === 180) return 'strong';
+    } else if (st.mode === 'cricket') {
+      if (st.s.lastLegWon) return 'win';
+      if (st.s.lastClosed) return 'strong';
     } else if (st.mode === 'bobs27') {
       if (st.s.players.some((q, i) => q.eliminated && before.mode === 'bobs27' && !before.s.players[i].eliminated)) return 'error';
       if ((ev as { hit?: boolean }).hit === true) return 'strong';
@@ -152,6 +157,8 @@ export async function gameScreen(root: HTMLElement, params: string[]) {
     } else if (st.mode === 'doubleRound') {
       const r = aiDoubleDart(drCurrentTarget(st.s), lvl, (g!.settings as DoubleRoundSettings).sbCounts, Math.random, form);
       await apply({ hit: r.hit, dart: r.dart }, { silent: true });
+    } else if (st.mode === 'cricket') {
+      await apply({ type: 'dart', dart: aiCricketDart(st.s, lvl, Math.random, form) } satisfies CricketEvent, { silent: true });
     } else {
       const r = aiDoubleDart(bobsCurrentTarget(st.s), lvl, false, Math.random, form);
       await apply({ type: 'dart', hit: r.hit, dart: r.dart }, { silent: true });
@@ -214,7 +221,7 @@ export async function gameScreen(root: HTMLElement, params: string[]) {
   }
 
   // ---------- Darstellung ----------
-  function toolbar(withModes: boolean): HTMLElement {
+  function toolbar(withModes: boolean, withVisit = true): HTMLElement {
     const modeBtn = (m: InputMode, label: string) =>
       h('button', {
         class: `btn ${inputMode === m ? 'active' : ''}`, 'aria-pressed': String(inputMode === m),
@@ -233,7 +240,7 @@ export async function gameScreen(root: HTMLElement, params: string[]) {
         h('button', { class: 'btn undo', 'data-haptic': 'undo', disabled: g!.events.length === 0, onclick: () => void undoAction() }, `↶ ${t('undo')}`),
       ),
       withModes ? h('div', { class: 'toolbar modes', role: 'group', 'aria-label': t('settings.input') },
-        modeBtn('keypad', t('game.input.keypad')), modeBtn('board', t('game.input.board')), modeBtn('visit', t('game.input.visit'))) : null,
+        modeBtn('keypad', t('game.input.keypad')), modeBtn('board', t('game.input.board')), withVisit ? modeBtn('visit', t('game.input.visit')) : null) : null,
     );
   }
 
@@ -386,10 +393,58 @@ export async function gameScreen(root: HTMLElement, params: string[]) {
     inputArea.replaceChildren(toolbar(false), modeToggle, input);
   }
 
+  function renderCricket(s: CricketState) {
+    const n = s.players.length;
+    const variant = s.settings.variant;
+    const cell = (pi: number, f: number) => {
+      const m = s.players[pi].marks[f];
+      return h('div', { class: `ck-cell ${pi === s.current ? 'active' : ''} m${Math.min(3, m)}`, 'aria-label': `${m} Marks` }, markSymbol(m));
+    };
+    const left = Array.from({ length: Math.ceil(n / 2) }, (_, i) => i);
+    const right = Array.from({ length: n - left.length }, (_, i) => i + left.length);
+    if (n === 1) right.length = 0;
+    const cols = [...left.map((i) => ({ type: 'p' as const, i })), { type: 'f' as const, i: -1 }, ...right.map((i) => ({ type: 'p' as const, i }))];
+    const head = cols.map((c) => {
+      if (c.type === 'f') return h('div', { class: 'ck-head ck-mid' }, variant === 'cutthroat' ? 'CT' : variant === 'noscore' ? '—' : '');
+      const p = s.players[c.i];
+      return h('div', { class: `ck-head ${c.i === s.current ? 'active' : ''}`, 'aria-current': c.i === s.current ? 'true' : undefined },
+        pname(p.id),
+        variant !== 'noscore' ? h('div', { class: 'ck-pts', 'aria-label': `${p.points} Punkte` }, String(p.points)) : null,
+        h('div', { class: 'small muted' }, `L ${p.legsWon}`),
+      );
+    });
+    const rows = CRICKET_FIELDS.flatMap((f) => {
+      const dead = isDead(s, f);
+      return cols.map((c) => c.type === 'f'
+        ? h('div', { class: `ck-field ${dead ? 'dead' : ''}` }, f === 25 ? 'Bull' : String(f))
+        : h('div', { class: dead ? 'dead-wrap' : '' }, cell(c.i, f)));
+    });
+    const cur = s.players[s.current];
+    scoreArea.replaceChildren(
+      h('div', { class: 'cricket-board', style: `--ck-cols:${cols.length}` }, ...head, ...rows),
+      visitRow(s.visitDarts),
+      h('div', { class: 'suggest', 'aria-live': 'polite' },
+        busy && isAI(cur.id) ? t('game.aiThinking') : `${t('game.mpr')} ${fmt(cricketMPR(s, cur.id), 2)}`),
+    );
+    const disabled = busy;
+    let input: HTMLElement;
+    if (inputMode === 'board') {
+      input = dartboard((d) => void apply({ type: 'dart', dart: d } satisfies CricketEvent), { magnifier: appSettings().magnifier, disabled });
+    } else {
+      input = cricketKeypad(
+        (d, other) => void apply({ type: 'dart', dart: d, ...(other ? { other: true } : {}) } satisfies CricketEvent),
+        () => void apply({ type: 'endVisit' } satisfies CricketEvent),
+        { disabled, canEndVisit: s.visitDarts.length > 0, dead: (f) => isDead(s, f) },
+      );
+    }
+    inputArea.replaceChildren(toolbar(true, false), input);
+  }
+
   function render() {
     if (disposed) return;
     if (st.mode === 'x01') renderX01(st.s);
     else if (st.mode === 'doubleRound') renderDR(st.s);
+    else if (st.mode === 'cricket') renderCricket(st.s);
     else renderBobs(st.s);
   }
 

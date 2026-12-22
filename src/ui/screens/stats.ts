@@ -1,12 +1,12 @@
 import { h, header, fmt, pct } from '../dom';
 import { t } from '../../i18n';
 import { listPlayers, listGames, getKV, setKV } from '../../storage/db';
-import { x01Stats, doubleMatrix, doubleRoundStats, bobsStats } from '../../core/stats';
+import { x01Stats, doubleMatrix, doubleRoundStats, bobsStats, cricketStats } from '../../core/stats';
 import { bobsTargets } from '../../core/bobs27';
 import { doubleTargetLabel } from '../../core/dart';
 import { lineChart, doubleHeatmap } from '../components/charts';
 
-type Tab = 'x01' | 'doubleRound' | 'bobs27' | 'matrix';
+type Tab = 'x01' | 'cricket' | 'doubleRound' | 'bobs27' | 'matrix';
 
 const dateLabel = (ts: number) => new Date(ts).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' });
 
@@ -36,7 +36,7 @@ export async function statsScreen(root: HTMLElement) {
 
   const render = () => {
     tabs.replaceChildren(...([
-      ['x01', t('mode.x01')], ['doubleRound', t('mode.doubleRound')], ['bobs27', t('mode.bobs27')], ['matrix', t('stats.matrix')],
+      ['x01', t('mode.x01')], ['cricket', t('mode.cricket')], ['doubleRound', t('mode.doubleRound')], ['bobs27', t('mode.bobs27')], ['matrix', t('stats.matrix')],
     ] as [Tab, string][]).map(([k, label]) =>
       h('button', { class: `btn ${tab === k ? 'active' : ''}`, role: 'tab', 'aria-selected': String(tab === k), onclick: () => { tab = k; void setKV('stats:tab', k); render(); } }, label),
     ));
@@ -57,6 +57,37 @@ export async function statsScreen(root: HTMLElement) {
         ),
         h('h2', null, `${t('stats.trend')}: ${t('stats.average')}`),
         lineChart(s.series.map((p) => ({ label: dateLabel(p.t), v: p.avg })), { title: `${t('stats.trend')} ${t('stats.average')}` }),
+      );
+    } else if (tab === 'cricket') {
+      const s = cricketStats(games, playerId);
+      if (!s.games) return body.append(h('p', { class: 'muted center' }, t('stats.noData')));
+      const wl = (v: 'standard' | 'cutthroat' | 'noscore') => `${s.byVariant[v].wins} / ${s.byVariant[v].losses}`;
+      const maxRate = Math.max(0.0001, ...s.fieldHits.map((f) => f.rate));
+      body.append(
+        h('div', { class: 'kpis', style: 'margin-top:10px' },
+          kpi(t('stats.mpr'), fmt(s.mpr, 2)),
+          kpi(t('stats.games'), String(s.games)),
+          kpi(t('stats.tripleRate'), pct(s.tripleRate)),
+          kpi(t('stats.highestRound'), String(s.highestRound)),
+          kpi(t('stats.nineMarks'), String(s.nineMarks)),
+          kpi(t('stats.whiteHorse'), String(s.whiteHorses)),
+        ),
+        h('h2', null, t('stats.byVariant')),
+        h('div', { class: 'kpis' },
+          kpi(t('setup.variant.standard'), wl('standard')),
+          kpi(t('setup.variant.cutthroat'), wl('cutthroat')),
+          kpi(t('setup.variant.noscore'), wl('noscore')),
+        ),
+        h('h2', null, t('stats.fieldHits')),
+        h('p', { class: 'muted small', style: 'margin-top:0' }, t('stats.fieldHitsHint')),
+        h('div', { class: 'field-bars' }, s.fieldHits.map((f) =>
+          h('div', { class: 'fbar' },
+            h('span', { class: 'fl' }, f.field === 25 ? 'Bull' : String(f.field)),
+            h('span', { class: 'track' }, h('span', { class: 'fill', style: `width:${(f.rate / maxRate) * 100}%` })),
+            h('span', { class: 'fv' }, `${pct(f.rate)} (${f.hits})`),
+          ))),
+        h('h2', null, `${t('stats.trend')}: MPR`),
+        lineChart(s.series.map((p) => ({ label: dateLabel(p.t), v: p.mpr })), { digits: 2, title: `${t('stats.trend')} MPR` }),
       );
     } else if (tab === 'doubleRound') {
       const s = doubleRoundStats(games, playerId);

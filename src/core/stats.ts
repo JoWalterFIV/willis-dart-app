@@ -1,6 +1,7 @@
 // Statistik aus gespeicherten Spielen (pfeilgenau)
 import { BULL_TARGET, type DoubleTarget, type GameRecord } from './dart';
 import type { X01TurnMeta } from './x01';
+import type { CricketTurnMeta } from './cricket';
 
 export interface X01Stats {
   games: number;
@@ -175,5 +176,58 @@ export function bobsStats(games: GameRecord[], playerId: string): BobsStats {
     st.lastHistory = history;
   }
   st.avgScore = st.games ? total / st.games : 0;
+  return st;
+}
+
+// ---------- Cricket ----------
+export interface CricketStats {
+  games: number;
+  /** Marks pro Runde gesamt. */
+  mpr: number;
+  /** Siege/Niederlagen je Variante. */
+  byVariant: Record<'standard' | 'cutthroat' | 'noscore', { wins: number; losses: number }>;
+  /** Treffer je Feld (15–20, 25) und Anteil an allen Pfeilen. */
+  fieldHits: { field: number; hits: number; rate: number }[];
+  darts: number;
+  tripleRate: number;
+  highestRound: number;
+  nineMarks: number;
+  whiteHorses: number;
+  series: { t: number; mpr: number }[];
+}
+
+export function cricketStats(games: GameRecord[], playerId: string): CricketStats {
+  const st: CricketStats = {
+    games: 0, mpr: 0,
+    byVariant: { standard: { wins: 0, losses: 0 }, cutthroat: { wins: 0, losses: 0 }, noscore: { wins: 0, losses: 0 } },
+    fieldHits: [], darts: 0, tripleRate: 0, highestRound: 0, nineMarks: 0, whiteHorses: 0, series: [],
+  };
+  const hits = new Map<number, number>([20, 19, 18, 17, 16, 15, 25].map((f) => [f, 0]));
+  let marks = 0, triples = 0;
+  for (const g of games) {
+    if (g.mode !== 'cricket' || !g.finishedAt || !g.playerIds.includes(playerId)) continue;
+    st.games++;
+    const variant = ((g.settings as { variant?: keyof CricketStats['byVariant'] }).variant ?? 'standard');
+    if (g.winnerId === playerId) st.byVariant[variant].wins++;
+    else st.byVariant[variant].losses++;
+    let gm = 0, gd = 0;
+    for (const t of g.turns) {
+      if (t.playerId !== playerId) continue;
+      const m = t.meta as unknown as CricketTurnMeta;
+      gm += m.marks;
+      gd += m.dartsThrown;
+      triples += m.triples;
+      for (const [f, n] of Object.entries(m.fieldHits)) hits.set(Number(f), (hits.get(Number(f)) ?? 0) + n);
+      st.highestRound = Math.max(st.highestRound, m.marks);
+      if (m.marks >= 9) st.nineMarks++;
+      if (m.tripleFields.filter((f) => f !== 25).length >= 3) st.whiteHorses++;
+    }
+    marks += gm;
+    st.darts += gd;
+    if (gd) st.series.push({ t: g.finishedAt, mpr: (gm / gd) * 3 });
+  }
+  st.mpr = st.darts ? (marks / st.darts) * 3 : 0;
+  st.tripleRate = st.darts ? triples / st.darts : 0;
+  st.fieldHits = [...hits].map(([field, n]) => ({ field, hits: n, rate: st.darts ? n / st.darts : 0 }));
   return st;
 }

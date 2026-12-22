@@ -2,7 +2,7 @@
 
 Dart-Scoring als installierbare Progressive Web App – läuft komplett offline, ohne Backend, alle Daten lokal auf dem Gerät.
 
-**Spielmodi:** X01 (301/501/701/901/frei, Double-In, Single/Double/Master-Out, Legs/Sets, 1–4 Spieler), Double-Round (Halbierungs-Doppel-Training), Bob's 27. In allen Modi optional ein KI-Gegner (10 Stufen von „Anfänger“ Ø ~15 bis „Profi“ Ø ~100, optional „Mitwachsend“).
+**Spielmodi:** X01 (301/501/701/901/frei, Double-In, Single/Double/Master-Out, Legs/Sets, 1–4 Spieler), Cricket (Standard, Cut-Throat, Ohne Punkte; Legs, 1–4 Spieler), Double-Round (Halbierungs-Doppel-Training), Bob's 27. In allen Modi optional ein KI-Gegner (10 Stufen von „Anfänger“ Ø ~15 bis „Profi“ Ø ~100, optional „Mitwachsend“).
 
 **Feedback:** Jeder Knopf gibt sofort Haptik (Android: Vibration, iPhone ab iOS 18: System-Tick), Ereignisse wie Bust/Checkout/Sieg haben eigene Muster. Stärke, Klick-Ton und Signaltöne sind in den Einstellungen wählbar.
 
@@ -34,7 +34,7 @@ npm run preview   # Build lokal ansehen (inkl. Service Worker)
 ### Struktur
 
 ```
-src/core/      reine Spiellogik (kein DOM): board, dart, x01, checkout, doubleRound, bobs27, ai, stats, engine
+src/core/      reine Spiellogik (kein DOM): board, dart, x01, cricket, checkout, doubleRound, bobs27, ai, cricketAI, adaptive, stats, engine
 src/storage/   IndexedDB-Wrapper (idb) und JSON-Backup
 src/ui/        Screens, Komponenten (Keypad, Dartscheibe, Diagramme), Router, Styles, haptics.ts (zentrale Haptik)
 src/i18n/      alle Texte zentral (de.ts)
@@ -46,7 +46,7 @@ Spiele werden ereignisbasiert (pfeilgenau) gespeichert; der Spielstand wird jewe
 
 ### KI-Kalibrierung
 
-Die KI zielt auf echte Board-Koordinaten (mm) und streut normalverteilt, vertikal 20 % stärker als horizontal; pro Aufnahme schwankt die Form leicht (σ × e^N(0; 0,12)). Schwache Stufen (1–3) werfen beim Scoring öfter auf falsche Ziele und wählen im Finish nicht immer den besten Weg. σ je Stufe steht in `AI_PROFILES` (`src/core/ai.ts`) und ist per Simulation (501 Double-Out) auf die Ziel-Averages kalibriert; `tests/ai.test.ts` prüft jede Stufe (±10 %, fester Seed) und die strenge Reihenfolge.
+Die KI zielt auf echte Board-Koordinaten (mm) und streut normalverteilt, vertikal 20 % stärker als horizontal; pro Aufnahme schwankt die Form leicht (σ × e^N(0; 0,12)). Schwache Stufen (1–3) werfen beim Scoring öfter auf falsche Ziele und wählen im Finish nicht immer den besten Weg. Im Cricket nutzt die KI dasselbe Modell mit eigenem, auf die Ziel-MPR (0,4 bis 3,5) kalibriertem σ (`cricketSigma`). σ je Stufe steht in `AI_PROFILES` (`src/core/ai.ts`) und ist per Simulation (501 Double-Out) auf die Ziel-Averages kalibriert; `tests/ai.test.ts` prüft jede Stufe (±10 %, fester Seed) und die strenge Reihenfolge.
 
 ### Datenbank-Schema
 

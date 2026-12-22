@@ -16,6 +16,8 @@ export function legWinners(st: AnyState): string[] {
   switch (st.mode) {
     case 'x01':
       return st.s.turns.filter((t) => t.meta.checkout).map((t) => t.playerId);
+    case 'cricket':
+      return st.s.legWinners;
     default:
       return st.s.finished && st.s.winnerId ? [st.s.winnerId] : [];
   }

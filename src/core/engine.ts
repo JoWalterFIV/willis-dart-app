@@ -3,17 +3,20 @@ import type { GameMode, GameRecord, Turn } from './dart';
 import { replayX01, x01AllTurns, type X01Event, type X01Settings, type X01State } from './x01';
 import { replayDoubleRound, drAllTurns, type DoubleRoundEvent, type DoubleRoundSettings, type DoubleRoundState } from './doubleRound';
 import { replayBobs27, bobsAllTurns, type Bobs27Event, type Bobs27Settings, type Bobs27State } from './bobs27';
+import { replayCricket, cricketAllTurns, cricketResult, type CricketEvent, type CricketSettings, type CricketState } from './cricket';
 
 export type AnyState =
   | { mode: 'x01'; s: X01State }
   | { mode: 'doubleRound'; s: DoubleRoundState }
-  | { mode: 'bobs27'; s: Bobs27State };
+  | { mode: 'bobs27'; s: Bobs27State }
+  | { mode: 'cricket'; s: CricketState };
 
 export function computeState(g: Pick<GameRecord, 'mode' | 'settings' | 'playerIds' | 'events'>): AnyState {
   switch (g.mode) {
     case 'x01': return { mode: 'x01', s: replayX01(g.settings as X01Settings, g.playerIds, g.events as X01Event[]) };
     case 'doubleRound': return { mode: 'doubleRound', s: replayDoubleRound(g.settings as DoubleRoundSettings, g.playerIds, g.events as DoubleRoundEvent[]) };
     case 'bobs27': return { mode: 'bobs27', s: replayBobs27(g.settings as Bobs27Settings, g.playerIds, g.events as Bobs27Event[]) };
+    case 'cricket': return { mode: 'cricket', s: replayCricket(g.settings as CricketSettings, g.playerIds, g.events as CricketEvent[]) };
   }
 }
 
@@ -22,6 +25,7 @@ export function allTurns(st: AnyState): Turn[] {
     case 'x01': return x01AllTurns(st.s);
     case 'doubleRound': return drAllTurns(st.s);
     case 'bobs27': return bobsAllTurns(st.s);
+    case 'cricket': return cricketAllTurns(st.s);
   }
 }
 
@@ -43,6 +47,8 @@ export function resultOf(st: AnyState): object {
         scores: Object.fromEntries(st.s.players.map((p) => [p.id, p.score])),
         reached: Object.fromEntries(st.s.players.map((p) => [p.id, p.targetIndex])),
       };
+    case 'cricket':
+      return cricketResult(st.s);
   }
 }
 

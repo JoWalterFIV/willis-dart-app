@@ -2,7 +2,8 @@ import { h, header, fmt, pct } from '../dom';
 import { t } from '../../i18n';
 import { getGame, saveGame } from '../../storage/db';
 import { computeState, undoToHuman } from '../../core/engine';
-import { x01Stats, doubleRoundStats } from '../../core/stats';
+import { x01Stats, doubleRoundStats, cricketStats } from '../../core/stats';
+import { cricketMPR } from '../../core/cricket';
 import { doubleTargetLabel } from '../../core/dart';
 import { playerMap, playerName } from '../app';
 import { rematch } from './setup';
@@ -50,6 +51,22 @@ export async function resultScreen(root: HTMLElement, params: string[]) {
       h('tbody', null, st.s.players.map((p) => {
         const s = doubleRoundStats([g], p.id);
         return h('tr', null, h('td', null, name(p.id)), h('td', null, `${p.score}/30`), h('td', null, pct(s.hitRate)));
+      })),
+    );
+  } else if (st.mode === 'cricket') {
+    const s = st.s;
+    const withPts = s.settings.variant !== 'noscore';
+    table = h('table', { class: 'tbl' },
+      h('thead', null, h('tr', null, h('th', null, ''), h('th', null, 'Legs'), withPts ? h('th', null, t('game.score')) : null, h('th', null, 'MPR'), h('th', null, 'Top'))),
+      h('tbody', null, s.players.map((p) => {
+        const cs = cricketStats([g], p.id);
+        return h('tr', null,
+          h('td', null, name(p.id)),
+          h('td', null, String(p.legsWon)),
+          withPts ? h('td', null, String(p.points)) : null,
+          h('td', null, fmt(cricketMPR(s, p.id), 2)),
+          h('td', null, String(cs.highestRound)),
+        );
       })),
     );
   } else {

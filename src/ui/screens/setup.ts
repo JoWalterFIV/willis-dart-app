@@ -9,12 +9,13 @@ import { fmt } from '../dom';
 import { DEFAULT_X01, type X01Settings } from '../../core/x01';
 import { DEFAULT_DOUBLE_ROUND, type DoubleRoundSettings } from '../../core/doubleRound';
 import { DEFAULT_BOBS27, type Bobs27Settings } from '../../core/bobs27';
+import { DEFAULT_CRICKET, type CricketSettings } from '../../core/cricket';
 import { newRecord } from '../../core/engine';
 import { newPlayerDialog } from './players';
 import { go } from '../router';
 
 interface SetupState {
-  settings: X01Settings | DoubleRoundSettings | Bobs27Settings;
+  settings: X01Settings | DoubleRoundSettings | Bobs27Settings | CricketSettings;
   selected: string[]; // menschliche Spieler in Reihenfolge
   aiOn: boolean;
   aiLevel: AILevel;
@@ -25,6 +26,7 @@ const DEFAULTS: Record<GameMode, SetupState['settings']> = {
   x01: DEFAULT_X01,
   doubleRound: DEFAULT_DOUBLE_ROUND,
   bobs27: DEFAULT_BOBS27,
+  cricket: DEFAULT_CRICKET,
 };
 
 export async function loadSetup(mode: GameMode): Promise<SetupState> {
@@ -81,7 +83,7 @@ function segmented<T>(options: { label: string; value: T }[], current: T, onPick
 
 export async function setupScreen(root: HTMLElement, params: string[]) {
   const mode = (params[0] as GameMode) || 'x01';
-  if (!['x01', 'doubleRound', 'bobs27'].includes(mode)) return go('home', true);
+  if (!['x01', 'doubleRound', 'bobs27', 'cricket'].includes(mode)) return go('home', true);
   let players: Player[] = await listPlayers();
   const games = await listGames();
   const st = await loadSetup(mode);
@@ -136,6 +138,25 @@ export async function setupScreen(root: HTMLElement, params: string[]) {
           h('div', { class: 'field' }, h('label', null, t('setup.sets')),
             h('select', { onchange: (e: Event) => { x.setsToWin = Number((e.target as HTMLSelectElement).value); } },
               [0, 1, 2, 3, 4, 5].map((n) => h('option', { value: n, selected: n === x.setsToWin }, String(n))),
+            ),
+          ),
+        ),
+      );
+    } else if (mode === 'cricket') {
+      const c = s as CricketSettings;
+      body.append(
+        h('div', { class: 'field' }, h('span', { class: 'label' }, t('setup.variant')),
+          segmented([
+            { label: t('setup.variant.standard'), value: 'standard' as const },
+            { label: t('setup.variant.cutthroat'), value: 'cutthroat' as const },
+            { label: t('setup.variant.noscore'), value: 'noscore' as const },
+          ], c.variant, (v) => { c.variant = v; render(); }, t('setup.variant')),
+        ),
+        h('p', { class: 'muted small', style: 'margin:4px 0 0' }, t(`setup.variantHint.${c.variant}`)),
+        h('div', { class: 'row', style: 'margin-top: 12px' },
+          h('div', { class: 'field' }, h('label', null, t('setup.legs')),
+            h('select', { onchange: (e: Event) => { c.legs = Number((e.target as HTMLSelectElement).value); } },
+              [1, 2, 3, 4, 5, 6, 7].map((n) => h('option', { value: n, selected: n === c.legs }, String(n))),
             ),
           ),
         ),
@@ -242,8 +263,8 @@ export async function setupScreen(root: HTMLElement, params: string[]) {
     }
 
     // Anwurf
-    if (mode === 'x01' && total() > 1) {
-      const x = s as X01Settings;
+    if ((mode === 'x01' || mode === 'cricket') && total() > 1) {
+      const x = s as X01Settings | CricketSettings;
       const names = [...st.selected.map((id) => players.find((p) => p.id === id)!.name), ...(st.aiOn ? ['KI'] : [])];
       if (x.startingPlayer >= names.length) x.startingPlayer = 0;
       body.append(h('div', { class: 'field', style: 'margin-top: 12px' }, h('span', { class: 'label' }, t('setup.starter')),
@@ -271,7 +292,7 @@ export async function setupScreen(root: HTMLElement, params: string[]) {
               settings.aiAdaptive = { humanId, aiId: ai.id, startLevel: lvl };
             }
           }
-          if (mode === 'x01') (settings as X01Settings).startingPlayer = Math.min((settings as X01Settings).startingPlayer, ids.length - 1);
+          if (mode === 'x01' || mode === 'cricket') (settings as X01Settings | CricketSettings).startingPlayer = Math.min((settings as X01Settings | CricketSettings).startingPlayer ?? 0, ids.length - 1);
           await startGame(mode, settings, ids);
         },
       }, t('start')),

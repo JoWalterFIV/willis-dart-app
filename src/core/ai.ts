@@ -16,6 +16,8 @@ export interface AIProfile {
   targetMPR: number;
   /** Streuung horizontal (mm); vertikal = sigma × SIGMA_Y_FACTOR. Per Simulation kalibriert (npm run ai:calibrate). */
   sigma: number;
+  /** Streuung im Cricket (gleiches Modell, separat auf die Ziel-MPR kalibriert). */
+  cricketSigma: number;
   /** Wahrscheinlichkeit, beim Scoring auf ein „falsches" Ziel zu werfen. */
   wrongTarget: number;
   /** Wahrscheinlichkeit, im Finish/Setup nicht den optimalen Weg zu wählen. */
@@ -31,16 +33,16 @@ export const FORM_SPREAD = 0.12;
 
 // prettier-ignore
 export const AI_PROFILES: Record<AILevel, AIProfile> = {
-  1:  { name: 'Anfänger',       targetAverage: 15,  targetDoubleRate: 0.03, targetDartsPerLeg: 100, targetMPR: 0.4, sigma: 48.4, wrongTarget: 0.30, subOptimal: 0.40, randomField: 0.3 },
-  2:  { name: 'Gelegenheit',    targetAverage: 20,  targetDoubleRate: 0.04, targetDartsPerLeg: 75,  targetMPR: 0.6, sigma: 38.4, wrongTarget: 0.20, subOptimal: 0.30, randomField: 0.3 },
-  3:  { name: 'Kneipe',         targetAverage: 26,  targetDoubleRate: 0.06, targetDartsPerLeg: 58,  targetMPR: 0.9, sigma: 29.9, wrongTarget: 0.10, subOptimal: 0.20, randomField: 0.3 },
-  4:  { name: 'Hobby',          targetAverage: 33,  targetDoubleRate: 0.09, targetDartsPerLeg: 46,  targetMPR: 1.2, sigma: 23.4, wrongTarget: 0,    subOptimal: 0,    randomField: 0.1 },
-  5:  { name: 'Vereinsneuling', targetAverage: 40,  targetDoubleRate: 0.13, targetDartsPerLeg: 38,  targetMPR: 1.5, sigma: 19.0, wrongTarget: 0,    subOptimal: 0,    randomField: 0.05 },
-  6:  { name: 'Vereinsspieler', targetAverage: 50,  targetDoubleRate: 0.18, targetDartsPerLeg: 30,  targetMPR: 1.9, sigma: 14.9, wrongTarget: 0,    subOptimal: 0,    randomField: 0 },
-  7:  { name: 'Liga',           targetAverage: 60,  targetDoubleRate: 0.23, targetDartsPerLeg: 25,  targetMPR: 2.3, sigma: 12.1, wrongTarget: 0,    subOptimal: 0,    randomField: 0 },
-  8:  { name: 'Stark',          targetAverage: 70,  targetDoubleRate: 0.28, targetDartsPerLeg: 21,  targetMPR: 2.7, sigma: 9.9,  wrongTarget: 0,    subOptimal: 0,    randomField: 0 },
-  9:  { name: 'Sehr stark',     targetAverage: 85,  targetDoubleRate: 0.35, targetDartsPerLeg: 18,  targetMPR: 3.1, sigma: 7.3,  wrongTarget: 0,    subOptimal: 0,    randomField: 0 },
-  10: { name: 'Profi',          targetAverage: 100, targetDoubleRate: 0.42, targetDartsPerLeg: 15,  targetMPR: 3.5, sigma: 5.5,  wrongTarget: 0,    subOptimal: 0,    randomField: 0 },
+  1:  { name: 'Anfänger',       targetAverage: 15,  targetDoubleRate: 0.03, targetDartsPerLeg: 100, targetMPR: 0.4, sigma: 48.4, cricketSigma: 74.2, wrongTarget: 0.30, subOptimal: 0.40, randomField: 0.3 },
+  2:  { name: 'Gelegenheit',    targetAverage: 20,  targetDoubleRate: 0.04, targetDartsPerLeg: 75,  targetMPR: 0.6, sigma: 38.4, cricketSigma: 50.2, wrongTarget: 0.20, subOptimal: 0.30, randomField: 0.3 },
+  3:  { name: 'Kneipe',         targetAverage: 26,  targetDoubleRate: 0.06, targetDartsPerLeg: 58,  targetMPR: 0.9, sigma: 29.9, cricketSigma: 34.2, wrongTarget: 0.10, subOptimal: 0.20, randomField: 0.3 },
+  4:  { name: 'Hobby',          targetAverage: 33,  targetDoubleRate: 0.09, targetDartsPerLeg: 46,  targetMPR: 1.2, sigma: 23.4, cricketSigma: 27.9, wrongTarget: 0,    subOptimal: 0,    randomField: 0.1 },
+  5:  { name: 'Vereinsneuling', targetAverage: 40,  targetDoubleRate: 0.13, targetDartsPerLeg: 38,  targetMPR: 1.5, sigma: 19.0, cricketSigma: 23.3, wrongTarget: 0,    subOptimal: 0,    randomField: 0.05 },
+  6:  { name: 'Vereinsspieler', targetAverage: 50,  targetDoubleRate: 0.18, targetDartsPerLeg: 30,  targetMPR: 1.9, sigma: 14.9, cricketSigma: 18.6, wrongTarget: 0,    subOptimal: 0,    randomField: 0 },
+  7:  { name: 'Liga',           targetAverage: 60,  targetDoubleRate: 0.23, targetDartsPerLeg: 25,  targetMPR: 2.3, sigma: 12.1, cricketSigma: 15.8, wrongTarget: 0,    subOptimal: 0,    randomField: 0 },
+  8:  { name: 'Stark',          targetAverage: 70,  targetDoubleRate: 0.28, targetDartsPerLeg: 21,  targetMPR: 2.7, sigma: 9.9, cricketSigma: 13.8,  wrongTarget: 0,    subOptimal: 0,    randomField: 0 },
+  9:  { name: 'Sehr stark',     targetAverage: 85,  targetDoubleRate: 0.35, targetDartsPerLeg: 18,  targetMPR: 3.1, sigma: 7.3, cricketSigma: 12.0,  wrongTarget: 0,    subOptimal: 0,    randomField: 0 },
+  10: { name: 'Profi',          targetAverage: 100, targetDoubleRate: 0.42, targetDartsPerLeg: 15,  targetMPR: 3.5, sigma: 5.5, cricketSigma: 10.2,  wrongTarget: 0,    subOptimal: 0,    randomField: 0 },
 };
 
 /** Abbildung der alten Skala (1–5, Ø 30/45/60/75/90) auf die neue. */
@@ -105,6 +107,10 @@ export function throwAt(target: Dart, sigma: number, rng: Rng = Math.random): Da
 
 export function levelSigma(level: AILevel, form = 1): number {
   return AI_PROFILES[level].sigma * form;
+}
+
+export function cricketSigma(level: AILevel, form = 1): number {
+  return AI_PROFILES[level].cricketSigma * form;
 }
 
 const BOGEY = new Set([169, 168, 166, 165, 163, 162, 159]);
