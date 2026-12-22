@@ -302,7 +302,10 @@ export function aiBoard(opts: AIBoardOptions = { speed: 'realistic', flight: 'sl
     cancel: () => { cancelled = true; },
     async throwDart(shot: Shot, res: ResolvedThrow) {
       if (cancelled) return;
-      const tm = THROW_TIMING[skip ? 'fast' : opts.speed];
+      const tm0 = THROW_TIMING[skip ? 'fast' : opts.speed];
+      // Zielen dauert unterschiedlich lange, aufs Doppel (Checkout) spürbar länger
+      const onDouble = shot.target.ring === 'D' || shot.target.ring === 'DB';
+      const tm = { ...tm0, aim: tm0.aim * (0.75 + Math.random() * 0.6) * (onDouble && !skip ? 1.35 : 1) };
       const flightMs = skip ? Math.min(140, FLIGHT_MS[opts.flight]) : FLIGHT_MS[opts.flight];
       // 1. Zielen: Fadenkreuz gleitet zum Zielpunkt, leichtes Zittern
       const ax = shot.aim.x, ay = -shot.aim.y;

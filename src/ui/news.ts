@@ -7,6 +7,11 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '0.9.1',
+    date: '22.12.2026',
+    items: ['Menschlicherer Rhythmus: Ziel- und Wurfzeitpunkte der KI streuen, gelegentlich zögert sie kurz, aufs Doppel zielt sie länger.'],
+  },
+  {
     version: '0.9.0',
     date: '22.12.2026',
     items: [

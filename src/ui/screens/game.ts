@@ -170,7 +170,16 @@ export async function gameScreen(root: HTMLElement, params: string[]) {
     let delay = 30;
     if (mode === 'realistic') delay = aiView!.skipped() ? 120 : visitDartCount() === 0 ? 700 : 1000;
     else if (mode === 'fast') delay = aiView!.skipped() ? 80 : visitDartCount() === 0 ? 250 : 220;
+    // menschlicher Rhythmus: Pausen streuen, gelegentlich kurz zögern / neu ansetzen
+    if (mode !== 'off' && !aiView!.skipped()) delay *= humanJitter(mode === 'realistic' ? 0.12 : 0.06);
     aiTimer = window.setTimeout(() => void aiStep(p), delay);
+  }
+
+  /** Zufallsfaktor ~0,7–1,45; mit Wahrscheinlichkeit pHesitate zusätzlich längeres Zögern. */
+  function humanJitter(pHesitate: number): number {
+    let f = 0.7 + Math.random() * 0.75;
+    if (Math.random() < pHesitate) f += 0.8 + Math.random() * 0.9;
+    return f;
   }
 
   function visitDartCount(): number {
