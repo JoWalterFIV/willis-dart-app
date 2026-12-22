@@ -13,7 +13,7 @@ Dart-Scoring als installierbare Progressive Web App – läuft komplett offline,
 - **iPhone:** URL in Safari öffnen → Teilen → „Zum Home-Bildschirm"
 - **Android:** URL in Chrome öffnen → Menü → „App installieren"
 
-Nach dem ersten Öffnen ist die App vollständig offline nutzbar (Einstellungen zeigt „Offline bereit ✓").
+Eine Hilfe mit allen Modi, Eingaben und Statistik-Begriffen gibt es in der App (❓). Nach dem ersten Öffnen ist die App vollständig offline nutzbar (Einstellungen zeigt „Offline bereit ✓").
 
 > Safari kann Daten nicht installierter Web-Apps nach längerer Nichtnutzung löschen. Deshalb: App installieren und regelmäßig unter *Einstellungen → Backup* exportieren.
 

@@ -147,8 +147,13 @@ h2 { font-size: 1.05rem; margin: 18px 0 8px; color: var(--fg2); text-transform: 
 .mode-btn { flex-direction: column; align-items: flex-start; text-align: left; padding: 16px 18px; min-height: 76px; }
 .mode-btn .title { font-size: 1.35rem; }
 .mode-btn .desc { font-size: 0.9rem; color: var(--fg2); font-weight: 400; }
-.nav-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
-.nav-grid .btn { flex-direction: column; font-size: 0.95rem; min-height: 72px; }
+.nav-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 12px; }
+.help { display: flex; flex-direction: column; gap: 8px; padding-bottom: 20px; }
+.help-sec summary { font-weight: 800; font-size: 1.1rem; cursor: pointer; min-height: 32px; display: flex; align-items: center; }
+.help-sec p, .help-sec li { line-height: 1.45; }
+.help-sec ul { margin: 6px 0 0; padding-left: 20px; }
+.help-sec li { margin: 4px 0; }
+.nav-grid .btn { flex-direction: column; font-size: 0.82rem; min-height: 72px; padding: 6px 2px; gap: 4px; }
 .nav-grid .btn span.ico { font-size: 1.5rem; }
 
 /* ---------- Formulare ---------- */

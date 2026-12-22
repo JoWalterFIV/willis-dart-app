@@ -125,6 +125,7 @@ export async function settingsScreen(root: HTMLElement) {
           },
         }, t('settings.deleteAll')),
       ),
+      h('a', { class: 'btn block', href: '#/help', style: 'margin-top: 16px' }, `❓ ${t('home.help')}`),
       h('h2', null, t('settings.news')),
       h('div', { class: 'card stack news' },
         NEWS.map((n) => h('div', null,

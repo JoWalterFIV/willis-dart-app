@@ -52,6 +52,7 @@ export async function homeScreen(root: HTMLElement) {
       h('a', { class: 'btn', href: '#/players' }, h('span', { class: 'ico', 'aria-hidden': 'true' }, '👥'), t('home.players')),
       h('a', { class: 'btn', href: '#/stats' }, h('span', { class: 'ico', 'aria-hidden': 'true' }, '📊'), t('home.stats')),
       h('a', { class: 'btn', href: '#/settings' }, h('span', { class: 'ico', 'aria-hidden': 'true' }, '⚙️'), t('home.settings')),
+      h('a', { class: 'btn', href: '#/help' }, h('span', { class: 'ico', 'aria-hidden': 'true' }, '❓'), t('home.help')),
     ),
   );
 }

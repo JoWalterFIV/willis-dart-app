@@ -7,6 +7,14 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.0.0',
+    date: '22.12.2026',
+    items: [
+      'Version 1.0 🎯',
+      'Neue Hilfe (❓ auf dem Startbildschirm und in den Einstellungen): Eingabe, alle Spielmodi, KI und Statistik-Begriffe kurz erklärt.',
+    ],
+  },
+  {
     version: '0.10.2',
     date: '22.12.2026',
     items: ['Scheibe mit „WILLIMAU"-Schriftzug, Hinweis „Antippen zum Vorspulen" entfernt (Vorspulen per Tipp geht weiterhin).'],

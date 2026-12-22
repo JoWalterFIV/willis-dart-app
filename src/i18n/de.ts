@@ -19,6 +19,8 @@ export const de = {
   'home.players': 'Spieler',
   'home.stats': 'Statistik',
   'home.settings': 'Einstellungen',
+  'home.help': 'Hilfe',
+  'help.title': 'Hilfe',
   'home.chooseMode': 'Spielmodus wählen',
 
   // Modi

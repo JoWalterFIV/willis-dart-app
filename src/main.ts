@@ -10,6 +10,7 @@ import { gameScreen } from './ui/screens/game';
 import { resultScreen } from './ui/screens/result';
 import { statsScreen } from './ui/screens/stats';
 import { settingsScreen } from './ui/screens/settings';
+import { helpScreen } from './ui/screens/help';
 
 async function boot() {
   await initSettings();
@@ -22,6 +23,7 @@ async function boot() {
   route('result', resultScreen);
   route('stats', statsScreen);
   route('settings', settingsScreen);
+  route('help', helpScreen);
   startRouter(document.getElementById('app')!);
   window.addEventListener('hashchange', renderUpdateBanner);
   registerServiceWorker();
