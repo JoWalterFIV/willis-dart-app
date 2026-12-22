@@ -7,6 +7,11 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '0.9.4',
+    date: '22.12.2026',
+    items: ['Während die KI wirft, liegt die Scheibe maximal groß über dem Spiel (mit Name, Rest/Punkten und Pfeilen der Aufnahme) – auch bei Cricket und kleinen Displays immer komplett im Bild.'],
+  },
+  {
     version: '0.9.3',
     date: '22.12.2026',
     items: ['Letzte Aufnahme größer und mit „/" zwischen den Pfeilen (z. B. T20 / 19 / D16 = 117).'],

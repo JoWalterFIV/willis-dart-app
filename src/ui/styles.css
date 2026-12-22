@@ -260,6 +260,15 @@ h2 { font-size: 1.05rem; margin: 18px 0 8px; color: var(--fg2); text-transform: 
 .board-num { fill: #f4f4f4; font-family: 'Arial Narrow', 'Helvetica Neue', Arial, sans-serif; font-size: 19px; font-weight: 300; text-anchor: middle; dominant-baseline: central; pointer-events: none; }
 .board-brand { fill: #f1ece0; font-family: 'Arial Black', 'Helvetica Neue', Arial, sans-serif; font-size: 12.5px; font-weight: 900; letter-spacing: 1.5px; pointer-events: none; }
 .ai-board { max-width: min(100%, 52vh); cursor: pointer; }
+/* KI-Ebene: Scheibe maximal groß über dem Spiel, solange die KI wirft */
+.ai-layer { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; gap: 6px; background: var(--bg);
+  padding: max(8px, env(safe-area-inset-top)) 8px max(10px, env(safe-area-inset-bottom)); }
+.ai-layer-info { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.ai-layer-name { font-weight: 700; font-size: 1.05rem; }
+.ai-layer-info .visit { margin: 2px 0 0; }
+.ai-layer-board { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.ai-layer-board .ai-board { max-width: none; margin: 0; }
+.ai-layer-undo { width: 100%; min-height: 50px; background: var(--bg3); border: 2px solid var(--fg2); font-size: 1.1rem; }
 .ai-board svg.board { overflow: hidden; }
 .ai-board-label { position: absolute; top: 8px; right: 8px; min-width: 64px; padding: 6px 12px; border-radius: 12px; background: var(--accent); color: var(--accent-fg); font-weight: 900; font-size: 1.4rem; text-align: center; opacity: 0; pointer-events: none; }
 .ai-board-label.show { animation: ai-label 0.9s ease-out forwards; }

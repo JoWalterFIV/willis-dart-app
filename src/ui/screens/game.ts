@@ -109,6 +109,8 @@ export async function gameScreen(root: HTMLElement, params: string[]) {
     // KI-Aufnahme vorbei: Pfeile kurz stecken lassen, dann ziehen
     if (opts.ai && aiView && st.s.turns.length !== before.s.turns.length) {
       const run = aiRun;
+      // Infozeile zeigt während der Pause die komplette Aufnahme der KI
+      if (aiInfo) aiInfo.replaceChildren(...aiInfoContent(st.s.turns[st.s.turns.length - 1]));
       if (!st.s.finished) await aiView.pullOut();
       if (run !== aiRun || disposed) return;
       aiView = null;
@@ -508,8 +510,77 @@ export async function gameScreen(root: HTMLElement, params: string[]) {
     else if (st.mode === 'cricket') renderCricket(st.s);
     else renderBobs(st.s);
     // Während die KI wirft: animierte Scheibe statt Eingabe
-    if (aiView && busy && !st.s.finished && isAI(curId())) inputArea.replaceChildren(toolbar(false), aiView.el);
+    if (aiView && busy && !st.s.finished && isAI(curId())) showAILayer();
+    else hideAILayer();
   }
+
+  // ---------- KI-Ebene: Scheibe maximal groß über allem, solange die KI wirft ----------
+  let aiLayer: HTMLElement | null = null;
+  let aiInfo: HTMLElement | null = null;
+
+  function aiInfoContent(finished?: { playerId: string; darts: Dart[] }): (Node | string)[] {
+    const p = finished ? st.s.players.find((q) => q.id === finished.playerId)! : st.s.players[st.s.current];
+    const pp = pl(p.id);
+    const name = pp ? `KI · Stufe ${aiLevelOf(pp)}` : 'KI';
+    let status = '';
+    let darts: Dart[] = [];
+    if (st.mode === 'x01') {
+      status = `Rest ${(p as X01State['players'][number]).remaining}`;
+      darts = st.s.visitDarts;
+    } else if (st.mode === 'cricket') {
+      status = st.s.settings.variant === 'noscore' ? '' : `${(p as CricketState['players'][number]).points} Punkte`;
+      darts = st.s.visitDarts;
+    } else if (st.mode === 'doubleRound') {
+      status = `${t('game.target')} ${doubleTargetLabel(drCurrentTarget(st.s))}`;
+      darts = st.s.pending;
+    } else {
+      status = `${t('game.target')} ${doubleTargetLabel(bobsCurrentTarget(st.s))} · ${st.s.players[st.s.current].score}`;
+      darts = st.s.pendingDarts;
+    }
+    if (finished) darts = finished.darts;
+    return [
+      h('div', { class: 'ai-layer-name' }, name, status ? h('b', null, ` · ${status}`) : null),
+      h('div', { class: 'visit' }, [0, 1, 2].map((i) => h('span', { class: `chip ${darts[i] ? '' : 'empty'}` }, darts[i] ? dartLabel(darts[i]) : '·'))),
+    ];
+  }
+
+  function showAILayer() {
+    if (!aiView) return;
+    if (!aiLayer) {
+      aiInfo = h('div', { class: 'ai-layer-info' });
+      aiLayer = h('div', { class: 'ai-layer', role: 'dialog', 'aria-label': t('game.aiThinking') },
+        aiInfo,
+        h('div', { class: 'ai-layer-board' }),
+        h('button', { class: 'btn undo ai-layer-undo', onclick: () => void undoAction() }, `↶ ${t('undo')}`),
+      );
+      document.body.appendChild(aiLayer);
+    }
+    const slot = aiLayer.querySelector('.ai-layer-board')!;
+    if (aiView.el.parentElement !== slot) slot.replaceChildren(aiView.el);
+    aiInfo!.replaceChildren(...aiInfoContent());
+    fitAIBoard();
+  }
+
+  function hideAILayer() {
+    aiLayer?.remove();
+    aiLayer = null;
+    aiInfo = null;
+  }
+
+  /** Scheibe so groß wie möglich im freien Bereich der Ebene. */
+  function fitAIBoard() {
+    const el = aiView?.el;
+    const slot = aiLayer?.querySelector<HTMLElement>('.ai-layer-board');
+    if (!el || !slot) return;
+    const [vw, vh] = (el.style.aspectRatio || '1 / 1').split('/').map(Number);
+    const ratio = vw / vh;
+    const w = Math.min(slot.clientWidth, slot.clientHeight * ratio);
+    el.style.maxWidth = 'none';
+    el.style.width = `${Math.floor(w)}px`;
+  }
+  const onResize = () => fitAIBoard();
+  window.addEventListener('resize', onResize);
+  window.visualViewport?.addEventListener('resize', onResize);
 
   render();
   scheduleAI();
@@ -518,6 +589,9 @@ export async function gameScreen(root: HTMLElement, params: string[]) {
     disposed = true;
     clearTimeout(aiTimer);
     stopAIView();
+    hideAILayer();
+    window.removeEventListener('resize', onResize);
+    window.visualViewport?.removeEventListener('resize', onResize);
     keepAwake(false);
   };
 }
