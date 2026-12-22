@@ -7,6 +7,15 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '0.7.0',
+    date: '22.12.2026',
+    items: [
+      'KI-Pfeile in echtem 3D: Spitze, Barrel, Schaft und vier Flights als Körper im Raum, perspektivisch aus Sicht des Werfers.',
+      'Flug als Bogen im Raum mit Gieren, Nicken und Drall (die Flights drehen sich sichtbar). Die Lage im Board ergibt sich aus Flugbahn und Schwingung beim Einschlag.',
+      'Schatten des Pfeils auf der Scheibe, Flights mit Licht und Schatten.',
+    ],
+  },
+  {
     version: '0.6.4',
     date: '22.12.2026',
     items: ['Flug etwas länger (0,42 s) und dadurch flüssiger.'],

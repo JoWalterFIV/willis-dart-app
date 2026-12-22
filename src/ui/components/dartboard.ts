@@ -5,7 +5,7 @@ import { BOARD_ORDER, R } from '../../core/board';
 import { dartLabel } from '../../core/dart';
 import type { Shot } from '../../core/ai';
 import { plop } from '../haptics';
-import { makeWobble, wobbleAngle, wobbleDepth } from './dartPhysics';
+import { makeThrow, poseAt, project, shadowOf, tipAt, vec, type DartPose, type Vec3 } from './dartPhysics';
 
 /** Maße (mm): Spielfeld bis R.doubleOuter (170), Zahlenring, Board-Rand, Surround. */
 const NUM_R = 196; // Zahlen
@@ -135,39 +135,74 @@ export interface AIBoard {
   cancel(): void;
 }
 
-/** Größe des Pfeils (1 = ca. 60 mm sichtbare Länge). */
-const DART_SCALE = 1.12;
+// ---------- 3D-Pfeil ----------
+/** Geometrie entlang der Achse (mm ab Spitze) und Radien. */
+const DART = {
+  tipEnd: 26, barrelEnd: 74, shaftEnd: 108,
+  flightFront: 100, flightMid: 116, flightBack: 140, flightR: 18,
+};
 
-/**
- * Pfeil in lokalen Koordinaten: Spitze im Ursprung, Heck entlang −y.
- * Stahlspitze, gerändeltes Barrel, Schaft, orange Standard-Flights (eine flach, eine von der Kante).
- */
-function dartSprite(): SVGGElement {
-  const knurl = s('g', { stroke: '#7d838c', 'stroke-width': 0.7 });
-  for (let y = -10; y >= -22; y -= 2.4) knurl.append(s('line', { x1: -2, y1: y, x2: 2, y2: y }));
-  return s('g', undefined,
-    // Stahlspitze (sichtbar zwischen Brett und Barrel)
-    s('line', { x1: 0, y1: 0, x2: 0, y2: -8, stroke: '#4a4f57', 'stroke-width': 1.6, 'stroke-linecap': 'round' }),
-    s('line', { x1: 0, y1: -0.5, x2: 0, y2: -8, stroke: '#eef1f5', 'stroke-width': 0.9, 'stroke-linecap': 'round' }),
-    // Barrel
-    s('rect', { x: -2.4, y: -25, width: 4.8, height: 17, rx: 1.6, fill: '#b9bfc7', stroke: '#3a3f46', 'stroke-width': 0.6 }),
-    s('rect', { x: -1.0, y: -24.5, width: 1.2, height: 16, rx: 0.6, fill: '#f3f5f8', opacity: 0.85 }),
-    knurl,
-    // Schaft
-    s('rect', { x: -1.2, y: -40, width: 2.4, height: 15.5, rx: 0.8, fill: '#26282d' }),
-    // Flight von der Kante (schmal)
-    s('path', { d: 'M -0.3 -37 L -3.2 -47 L -3.4 -61 L -0.3 -57 Z', fill: '#ff7300', stroke: '#5a2400', 'stroke-width': 0.5, opacity: 0.95 }),
-    // Flache Flights (Standardform)
-    s('path', { d: 'M 0.4 -36 L 11 -46 L 12 -60 L 0.4 -56 Z', fill: '#ff9a1a', stroke: '#5a2400', 'stroke-width': 0.6, opacity: 1 }),
-    s('path', { d: 'M -0.4 -36 L -8.5 -45 L -9.5 -58 L -0.4 -55 Z', fill: '#ff8000', stroke: '#5a2400', 'stroke-width': 0.6, opacity: 1 }),
-    s('line', { x1: 0, y1: -36, x2: 0, y2: -57, stroke: '#7a3305', 'stroke-width': 0.6 }),
+const fmt2 = (n: number) => n.toFixed(2);
+
+/** Pfeil aus der 3D-Lage zeichnen (Painter-Reihenfolge nach Tiefe). */
+function renderDart(g: SVGGElement, pose: DartPose) {
+  const at = (d: number, radial?: Vec3, r = 0) => {
+    let p = vec.add(pose.tip, vec.mul(pose.u, d));
+    if (radial) p = vec.add(p, vec.mul(radial, r));
+    return p;
+  };
+  const P = (v: Vec3) => project(v);
+  const seg = (d1: number, d2: number, width: number, color: string, outline = '#202328') => {
+    const a = P(at(d1)), b = P(at(d2));
+    const w = width * (a.s + b.s) / 2;
+    return [
+      s('line', { x1: fmt2(a.x), y1: fmt2(a.y), x2: fmt2(b.x), y2: fmt2(b.y), stroke: outline, 'stroke-width': fmt2(w + 1.2), 'stroke-linecap': 'round' }),
+      s('line', { x1: fmt2(a.x), y1: fmt2(a.y), x2: fmt2(b.x), y2: fmt2(b.y), stroke: color, 'stroke-width': fmt2(w), 'stroke-linecap': 'round' }),
+    ];
+  };
+  // vier Flights, um den Drall gedreht
+  const wings = [0, 1, 2, 3].map((k) => {
+    const ang = (k * Math.PI) / 2;
+    const dir = vec.add(vec.mul(pose.e1, Math.cos(ang)), vec.mul(pose.e2, Math.sin(ang)));
+    const pts = [at(DART.flightFront), at(DART.flightMid, dir, DART.flightR * 0.92), at(DART.flightBack, dir, DART.flightR), at(DART.flightBack)];
+    // Helligkeit: Flügel, die zur Kamera zeigen, hell; von der Kante dunkler
+    const n = vec.norm(vec.cross(pose.u, dir));
+    const light = 0.55 + 0.45 * Math.abs(n.z);
+    const pr = pts.map(P);
+    const d = `M ${pr.map((q) => `${fmt2(q.x)} ${fmt2(q.y)}`).join(' L ')} Z`;
+    const col = `hsl(27 100% ${Math.round(38 + 22 * light)}%)`;
+    return { z: dir.z, el: s('path', { d, fill: col, stroke: '#5a2400', 'stroke-width': 0.6, 'stroke-linejoin': 'round' }) };
+  });
+  // Rändel auf dem Barrel
+  const knurl: SVGElement[] = [];
+  for (let d = DART.tipEnd + 8; d < DART.barrelEnd - 6; d += 5) {
+    const a = P(at(d)), b = P(at(d + 1.5));
+    const w = 6.6 * a.s;
+    knurl.push(s('line', { x1: fmt2(a.x), y1: fmt2(a.y), x2: fmt2(b.x), y2: fmt2(b.y), stroke: '#6f757e', 'stroke-width': fmt2(w), 'stroke-linecap': 'butt', opacity: 0.55 }));
+  }
+  const body = [
+    ...seg(0, DART.tipEnd, 2.0, '#e9edf2', '#3b4048'), // Stahlspitze
+    ...seg(DART.tipEnd, DART.barrelEnd, 6.6, '#bcc2ca'), // Barrel
+    ...knurl,
+    ...seg(DART.barrelEnd, DART.shaftEnd, 4.2, '#2a2d33', '#111'), // Schaft
+  ];
+  g.replaceChildren(
+    ...wings.filter((w) => w.z < 0).map((w) => w.el),
+    ...body,
+    ...wings.filter((w) => w.z >= 0).map((w) => w.el),
   );
 }
 
-/** Schatten des steckenden Pfeils auf dem Brett. */
-function dartShadow(angle: number): SVGGElement {
-  return s('g', { transform: `rotate(${(angle + 14).toFixed(1)})`, opacity: 0.32 },
-    s('path', { d: 'M 0 0 L 2.5 -24 L 1 -40 L 9 -58 L -6 -58 L -1.5 -40 L -2.5 -24 Z', fill: '#000' }),
+/** Schatten des Pfeils auf der Scheibe (Licht von oben). */
+function renderShadow(g: SVGGElement, pose: DartPose) {
+  const at = (d: number) => shadowOf(vec.add(pose.tip, vec.mul(pose.u, d)));
+  const a = at(0), b = at(DART.shaftEnd), c = at(DART.flightBack);
+  const perp = { x: -(c.y - a.y), y: c.x - a.x };
+  const l = Math.hypot(perp.x, perp.y) || 1;
+  const w = (DART.flightR * 0.8) / l;
+  g.replaceChildren(
+    s('line', { x1: fmt2(a.x), y1: fmt2(a.y), x2: fmt2(b.x), y2: fmt2(b.y), stroke: '#000', 'stroke-width': 5, 'stroke-linecap': 'round' }),
+    s('path', { d: `M ${fmt2(b.x)} ${fmt2(b.y)} L ${fmt2(c.x + perp.x * w)} ${fmt2(c.y + perp.y * w)} L ${fmt2(c.x - perp.x * w)} ${fmt2(c.y - perp.y * w)} Z`, fill: '#000' }),
   );
 }
 
@@ -267,40 +302,33 @@ export function aiBoard(): AIBoard {
         lx = (lx / r) * (SURROUND_R - 6);
         ly = (ly / r) * (SURROUND_R - 6);
       }
-      // Fluglage: Drehimpuls aus dem Wurf, gedämpft durch die Flights, mit Überschwingen.
-      // Die Neigung im Board ist der Zustand im Moment des Einschlags.
-      const wob = makeWobble(lx, ly, tiltMax);
-      const finalAngle = wobbleAngle(wob, 1);
-      const depth = wobbleDepth(wob, 1);
-      const p0 = { x: 30 + (Math.random() - 0.5) * 30, y: VIEW + 90 };
-      // flacher Bogen: Scheitel nur wenig über dem Ziel, damit der Pfeil nicht „absackt"
-      const c = { x: (p0.x + lx) / 2, y: Math.min(p0.y, ly) - 55 - Math.random() * 20 };
-      const at = (t: number) => ({
-        x: (1 - t) ** 2 * p0.x + 2 * (1 - t) * t * c.x + t * t * lx,
-        y: (1 - t) ** 2 * p0.y + 2 * (1 - t) * t * c.y + t * t * ly,
-      });
-      const dart = s('g', { class: 'ai-dart', opacity: 0 }, dartSprite());
+      // 3D-Wurf: Bahn im Raum, Lage mit gedämpften Schwingungen und Drall; Kamera am Abwurf
+      const th = makeThrow({ x: lx, y: ly }, tiltMax);
+      const dart = s('g', { class: 'ai-dart', opacity: 0 });
+      const shadow = s('g', { opacity: 0 });
       darts.append(dart);
+      shadows.append(shadow);
       trail.setAttribute('opacity', '0.45');
       const trailPts: string[] = [];
       await tween(tm.flight, (t) => {
-        const p = at(t);
-        const angle = wobbleAngle(wob, t);
-        const sc = DART_SCALE * (1 + 1.8 * (1 - t));
-        const sy = sc * wobbleDepth(wob, t);
-        dart.setAttribute('transform', `translate(${p.x.toFixed(2)} ${p.y.toFixed(2)}) rotate(${angle.toFixed(1)}) scale(${sc.toFixed(3)} ${sy.toFixed(3)})`);
-        dart.setAttribute('opacity', String(Math.min(1, t * 4)));
-        trailPts.push(`${p.x.toFixed(1)} ${p.y.toFixed(1)}`);
+        const pose = poseAt(th, t);
+        renderDart(dart, pose);
+        dart.setAttribute('opacity', String(Math.min(1, t * 5)));
+        // Schatten erscheint, wenn der Pfeil der Scheibe nahe kommt
+        renderShadow(shadow, pose);
+        shadow.setAttribute('opacity', String(0.3 * Math.max(0, (t - 0.75) / 0.25)));
+        const tp = project(tipAt(th, t));
+        trailPts.push(`${tp.x.toFixed(1)} ${tp.y.toFixed(1)}`);
         trail.setAttribute('d', `M ${trailPts.join(' L ')}`);
       });
       if (cancelled) return;
-      dart.setAttribute('transform', `translate(${lx.toFixed(2)} ${ly.toFixed(2)}) rotate(${finalAngle.toFixed(1)}) scale(${DART_SCALE} ${(DART_SCALE * depth).toFixed(3)})`);
+      const stuck = poseAt(th, 1);
+      renderDart(dart, stuck);
+      renderShadow(shadow, stuck);
+      shadow.setAttribute('opacity', '0.3');
       // 3. Einschlag
       plop(skip ? 0.6 : 1);
       cross.setAttribute('opacity', '0');
-      const sh = dartShadow(finalAngle);
-      sh.setAttribute('transform', `translate(${lx.toFixed(2)} ${ly.toFixed(2)}) scale(${DART_SCALE} ${(DART_SCALE * depth).toFixed(3)}) ${sh.getAttribute('transform')}`);
-      shadows.append(sh);
       void tween(450, (t) => trail.setAttribute('opacity', String(0.45 * (1 - t))));
       const ripple = s('circle', { cx: lx, cy: ly, r: 3, fill: 'none', stroke: '#fff', 'stroke-width': 1.2, opacity: 0.9 });
       shadows.append(ripple);
@@ -319,7 +347,7 @@ export function aiBoard(): AIBoard {
       cross.setAttribute('opacity', '0');
       await wait(900);
       const list = [...darts.children, ...shadows.children];
-      await tween(380, (t) => list.forEach((d) => d.setAttribute('opacity', String((d.parentNode === shadows ? 0.32 : 1) * (1 - t)))));
+      await tween(380, (t) => list.forEach((d) => d.setAttribute('opacity', String((d.parentNode === shadows ? 0.3 : 1) * (1 - t)))));
       darts.replaceChildren();
       shadows.replaceChildren();
       trail.setAttribute('d', '');

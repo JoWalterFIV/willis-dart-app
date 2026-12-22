@@ -1,26 +1,52 @@
-// Fluglage eines Pfeils (rein, ohne DOM): Drehimpuls aus dem Wurf, von den Flights gedämpft,
-// mit Überschwingen. Die Neigung im Board ist der Schwingungszustand im Moment des Einschlags.
+// 3D-Flugmodell eines Pfeils (rein, ohne DOM).
+// Koordinaten in mm wie die SVG-Scheibe: x nach rechts, y nach unten, z zum Werfer hin (Scheibe = Ebene z = 0).
+// Bahn: Bogen vom Abwurf ins Ziel. Lage: Heck entgegen der Flugrichtung, dazu gedämpfte Schwingungen um
+// Gier- und Nickachse (Drehimpuls aus dem Wurf, gebremst durch die Flights, mit Überschwingen) und Drall
+// um die Längsachse. Die Lage im Board ist der Zustand beim Einschlag.
 
 export type Rand = () => number;
 
-/** Grundrichtung des Hecks (Grad, 0 = oben, im Uhrzeigersinn): leicht nach rechts oben wie auf dem Foto. */
-export const BASE_ANGLE = 34;
-/** Augpunkt des Werfers (mm, SVG-Koordinaten): vor der Scheibe, etwas unterhalb der Mitte. */
-const VIEWER = { x: 0, y: 260 };
+export interface Vec3 { x: number; y: number; z: number }
 
-export interface Wobble {
-  /** Ruhelage (Grad), um die der Pfeil im Flug pendelt. */
-  eq: number;
-  /** Anfangsamplitude (Grad) – größer bei unsauberem Wurf. */
-  amp: number;
-  /** Kreisfrequenz über die normierte Flugzeit 0..1. */
-  omega: number;
-  /** Dämpfung durch die Flights (pro normierter Flugzeit). */
+const add = (a: Vec3, b: Vec3): Vec3 => ({ x: a.x + b.x, y: a.y + b.y, z: a.z + b.z });
+const mul = (a: Vec3, k: number): Vec3 => ({ x: a.x * k, y: a.y * k, z: a.z * k });
+const cross = (a: Vec3, b: Vec3): Vec3 => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x });
+const norm = (a: Vec3): Vec3 => {
+  const l = Math.hypot(a.x, a.y, a.z) || 1;
+  return { x: a.x / l, y: a.y / l, z: a.z / l };
+};
+export const vec = { add, mul, cross, norm };
+
+/** Kamera wie beim Handyfoto: 1,3 m vor der Scheibe, etwas unterhalb der Bull-Mitte (stärkere Perspektive). */
+export const CAMERA = { x: 0, y: 60, d: 1300 };
+
+/** Perspektivische Projektion auf die Scheibenebene (Punkte mit z = 0 bleiben unverändert). */
+export function project(p: Vec3): { x: number; y: number; s: number } {
+  const s = CAMERA.d / Math.max(80, CAMERA.d - p.z);
+  return { x: CAMERA.x + (p.x - CAMERA.x) * s, y: CAMERA.y + (p.y - CAMERA.y) * s, s };
+}
+
+/** Licht von oben (LED-Ring): Schatten eines Punkts auf der Scheibe. */
+export function shadowOf(p: Vec3): { x: number; y: number } {
+  return { x: p.x + p.z * 0.12, y: p.y + p.z * 0.5 };
+}
+
+interface Osc { amp: number; omega: number; phase: number }
+
+export interface Throw3D {
+  start: Vec3;
+  target: { x: number; y: number };
+  /** Bogenhöhe (mm). */
+  arc: number;
   damp: number;
-  phase: number;
-  /** Steckneigung (Verkürzung) in Ruhe und Nickschwingung. */
-  depthEq: number;
-  pitchAmp: number;
+  yaw: Osc;
+  pitch: Osc;
+  /** Ruhelage-Abweichung (Grad) – Wurfbild, streut stärker bei unsauberen Werfern. */
+  eqYaw: number;
+  eqPitch: number;
+  roll0: number;
+  /** Drall (Umdrehungen pro Flug). */
+  spin: number;
 }
 
 function gauss(rand: Rand): number {
@@ -29,44 +55,71 @@ function gauss(rand: Rand): number {
   return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rand());
 }
 
-/** Winkel, unter dem das Heck vom Augpunkt aus gesehen nach außen zeigt (Perspektive). */
-export function perspectiveAngle(x: number, y: number): number {
-  return (Math.atan2(x - VIEWER.x, -(y - VIEWER.y)) * 180) / Math.PI;
-}
-
-/**
- * Würfelt die Fluglage eines Wurfs aus. tiltMax kommt aus dem Stufenprofil (Anfänger groß, Profi klein)
- * und bestimmt, wie viel Drehimpuls der Wurf mitgibt.
- */
-export function makeWobble(x: number, y: number, tiltMax: number, rand: Rand = Math.random): Wobble {
-  const sign = rand() < 0.5 ? -1 : 1;
-  return {
-    // Ruhelage streut je Wurf (bei unsauberen Werfern stärker) – daraus kommt die Vielfalt im Board
-    eq: 0.55 * BASE_ANGLE + 0.45 * perspectiveAngle(x, y) + gauss(rand) * (7 + tiltMax * 0.45),
-    // kräftiges Eiern direkt nach dem Abwurf, …
-    amp: sign * (14 + tiltMax * 1.3) * (0.6 + 0.8 * rand()),
+/** Würfelt einen Wurf aus; tiltMax aus dem Stufenprofil bestimmt Drehimpuls und Streuung der Lage. */
+export function makeThrow(target: { x: number; y: number }, tiltMax: number, rand: Rand = Math.random): Throw3D {
+  const osc = (amp: number): Osc => ({
+    amp: (rand() < 0.5 ? -1 : 1) * amp * (0.6 + 0.8 * rand()),
     omega: 2 * Math.PI * (0.7 + rand() * 0.4), // knapp ein Pendelschwung pro Flug
-    // … das die Flights bis zum Einschlag weitgehend abbremsen (kein Ruck beim Auftreffen)
-    damp: 2.6 + rand() * 0.6,
     phase: rand() * Math.PI * 2,
-    depthEq: 0.84 + rand() * 0.2,
-    pitchAmp: (0.08 + tiltMax / 250) * (rand() < 0.5 ? -1 : 1),
+  });
+  return {
+    start: { x: 25 + (rand() - 0.5) * 40, y: 215 + rand() * 25, z: 700 },
+    target,
+    arc: 140 + rand() * 50,
+    damp: 2.6 + rand() * 0.6, // Flights bremsen bis zum Einschlag weitgehend ab
+    yaw: osc(10 + tiltMax * 0.9),
+    pitch: osc(6 + tiltMax * 0.5),
+    eqYaw: gauss(rand) * (4 + tiltMax * 0.28),
+    eqPitch: 3 + gauss(rand) * (3 + tiltMax * 0.18), // Heck etwas höher: Pfeil fällt ins Board
+    roll0: rand() * 360,
+    spin: (rand() < 0.5 ? -1 : 1) * (0.8 + rand() * 1.2),
   };
 }
 
-/** Seitliche Neigung zum Zeitpunkt t (0 = Abwurf, 1 = Einschlag). */
-export function wobbleAngle(w: Wobble, t: number): number {
-  return w.eq + w.amp * Math.exp(-w.damp * t) * Math.cos(w.omega * t + w.phase);
+/** Position der Spitze zum Zeitpunkt t (0 = Abwurf, 1 = Einschlag). */
+export function tipAt(th: Throw3D, t: number): Vec3 {
+  const { start: s, target: g } = th;
+  return {
+    x: s.x + (g.x - s.x) * t,
+    y: s.y + (g.y - s.y) * t - th.arc * 4 * t * (1 - t),
+    z: s.z * (1 - t),
+  };
 }
 
-/** Winkelgeschwindigkeit (Grad pro normierter Flugzeit) – für Tests: beim Einschlag klein. */
-export function wobbleRate(w: Wobble, t: number): number {
-  const e = Math.exp(-w.damp * t);
-  return w.amp * e * (-w.damp * Math.cos(w.omega * t + w.phase) - w.omega * Math.sin(w.omega * t + w.phase));
+const oscAt = (o: Osc, damp: number, t: number) => o.amp * Math.exp(-damp * t) * Math.cos(o.omega * t + o.phase);
+const rad = (d: number) => (d * Math.PI) / 180;
+
+export interface DartPose {
+  tip: Vec3;
+  /** Einheitsvektor von der Spitze zum Heck. */
+  u: Vec3;
+  /** Senkrecht zu u, bereits um den Drall gedreht (Lage der Flights). */
+  e1: Vec3;
+  e2: Vec3;
 }
 
-/** Verkürzung (Steckneigung) zum Zeitpunkt t, begrenzt auf einen plausiblen Bereich. */
-export function wobbleDepth(w: Wobble, t: number): number {
-  const d = w.depthEq + w.pitchAmp * Math.exp(-w.damp * t) * Math.sin(w.omega * t * 0.8 + w.phase);
-  return Math.min(1.12, Math.max(0.68, d));
+/** Lage des Pfeils zum Zeitpunkt t. */
+export function poseAt(th: Throw3D, t: number): DartPose {
+  const tip = tipAt(th, t);
+  // Flugrichtung (numerisch); Heck zeigt entgegen
+  const a = tipAt(th, Math.max(0, t - 0.01)), b = tipAt(th, Math.min(1, t + 0.01));
+  const u0 = norm({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
+  const side = norm(cross({ x: 0, y: -1, z: 0 }, u0)); // horizontal, quer zur Flugrichtung
+  const up = norm(cross(u0, side));
+  const yaw = rad(th.eqYaw + oscAt(th.yaw, th.damp, t));
+  const pitch = rad(th.eqPitch + oscAt(th.pitch, th.damp, t));
+  const u = norm(add(add(u0, mul(side, Math.tan(yaw))), mul(up, Math.tan(pitch))));
+  // Basis senkrecht zu u, um den Drall gedreht (Drall wird kaum gebremst)
+  const s1 = norm(cross({ x: 0, y: -1, z: 0 }, u));
+  const s2 = norm(cross(u, s1));
+  const roll = rad(th.roll0 + 360 * th.spin * t * (1 - 0.25 * t));
+  const e1 = add(mul(s1, Math.cos(roll)), mul(s2, Math.sin(roll)));
+  const e2 = add(mul(s1, -Math.sin(roll)), mul(s2, Math.cos(roll)));
+  return { tip, u, e1, e2 };
+}
+
+/** Bildschirmwinkel des Pfeils (Grad, 0 = Heck nach oben, im Uhrzeigersinn) – für Tests und Analyse. */
+export function screenAngle(p: DartPose, length = 140): number {
+  const a = project(p.tip), b = project(add(p.tip, mul(p.u, length)));
+  return (Math.atan2(b.x - a.x, -(b.y - a.y)) * 180) / Math.PI;
 }

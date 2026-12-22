@@ -1,50 +1,85 @@
 import { describe, it, expect } from 'vitest';
-import { makeWobble, wobbleAngle, wobbleDepth, wobbleRate, perspectiveAngle } from '../src/ui/components/dartPhysics';
+import { makeThrow, poseAt, project, screenAngle, tipAt, vec, CAMERA } from '../src/ui/components/dartPhysics';
 import { seededRng } from '../src/core/ai';
 
 const sd = (xs: number[]) => {
   const m = xs.reduce((a, b) => a + b, 0) / xs.length;
   return Math.sqrt(xs.reduce((a, b) => a + (b - m) ** 2, 0) / xs.length);
 };
+const T20 = { x: 0, y: -103 };
 
-describe('Pfeil-Fluglage (gedämpfte Schwingung)', () => {
-  it('Neigung im Board variiert deutlich von Pfeil zu Pfeil – auch bei Profis', () => {
+describe('3D-Pfeil: Projektion und Bahn', () => {
+  it('Punkte auf der Scheibe (z = 0) bleiben unverändert, nähere Punkte werden größer', () => {
+    expect(project({ x: 50, y: -80, z: 0 })).toEqual({ x: 50, y: -80, s: 1 });
+    expect(project({ x: 0, y: 0, z: 300 }).s).toBeGreaterThan(1);
+    expect(CAMERA.d).toBeGreaterThan(1000);
+  });
+
+  it('Bahn endet exakt im Ziel, startet vor der Scheibe', () => {
+    const th = makeThrow(T20, 10, seededRng(1));
+    expect(tipAt(th, 1)).toEqual({ x: 0, y: -103, z: 0 });
+    expect(tipAt(th, 0).z).toBeGreaterThan(300);
+    // Bogen: in der Mitte höher (kleineres y) als die Gerade
+    const mid = tipAt(th, 0.5);
+    expect(mid.y).toBeLessThan((th.start.y + T20.y) / 2);
+  });
+
+  it('Heck zeigt zum Werfer und nach oben (Pfeil kommt von oben ins Board)', () => {
+    const rng = seededRng(2);
+    for (let i = 0; i < 100; i++) {
+      const p = poseAt(makeThrow(T20, 10, rng), 1);
+      expect(p.u.z).toBeGreaterThan(0.6);
+      expect(p.u.y).toBeLessThan(0.15);
+      expect(Math.hypot(p.u.x, p.u.y, p.u.z)).toBeCloseTo(1);
+      // Flight-Basis senkrecht zur Achse
+      expect(Math.abs(p.u.x * p.e1.x + p.u.y * p.e1.y + p.u.z * p.e1.z)).toBeLessThan(1e-9);
+    }
+  });
+
+  it('sichtbare Länge im Board ähnlich wie auf dem Foto (ca. 45–140 mm, im Mittel ~90)', () => {
+    const rng = seededRng(3);
+    for (let i = 0; i < 100; i++) {
+      const p = poseAt(makeThrow(T20, 10, rng), 1);
+      const a = project(p.tip), b = project(vec.add(p.tip, vec.mul(p.u, 140)));
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      expect(len).toBeGreaterThan(45);
+      expect(len).toBeLessThan(140);
+    }
+  });
+});
+
+describe('3D-Pfeil: Wurfbild und Schwingung', () => {
+  it('Neigung variiert von Pfeil zu Pfeil, bei schwachen Werfern stärker', () => {
     const rng = seededRng(5);
-    const pro = Array.from({ length: 300 }, () => wobbleAngle(makeWobble(0, -103, 3, rng), 1));
-    const beginner = Array.from({ length: 300 }, () => wobbleAngle(makeWobble(0, -103, 36, rng), 1));
-    expect(sd(pro)).toBeGreaterThan(6);
-    expect(sd(beginner)).toBeGreaterThan(sd(pro) * 1.3);
+    const pro = Array.from({ length: 300 }, () => screenAngle(poseAt(makeThrow(T20, 3, rng), 1)));
+    const beginner = Array.from({ length: 300 }, () => screenAngle(poseAt(makeThrow(T20, 36, rng), 1)));
+    expect(sd(pro)).toBeGreaterThan(5);
+    expect(sd(beginner)).toBeGreaterThan(sd(pro) * 1.4);
   });
 
-  it('kein Ruck beim Einschlag: Drehung ist am Ende deutlich langsamer als nach dem Abwurf', () => {
+  it('kein Ruck beim Einschlag: Lage ändert sich am Ende kaum noch', () => {
     const rng = seededRng(9);
-    for (let i = 0; i < 300; i++) {
-      const w = makeWobble((rng() - 0.5) * 300, (rng() - 0.5) * 300, 36, rng);
-      const start = Math.max(...[0, 0.05, 0.1, 0.15].map((t) => Math.abs(wobbleRate(w, t))));
-      const end = Math.abs(wobbleRate(w, 1));
-      // bei 30 Bildern/s und 320 ms Flug: höchstens ca. 4° Drehung im letzten Bild
-      expect(end / 9.6).toBeLessThan(4.5);
-      expect(end).toBeLessThan(start * 0.35 + 1);
+    const dt = 1 / 13; // ein Bild bei 30 fps und 420 ms Flug
+    // sichtbar ist, wie weit das Heck relativ zur Spitze im letzten Bild wandert (mm auf der Scheibe)
+    const tailOffset = (t: number, th: ReturnType<typeof makeThrow>) => {
+      const p = poseAt(th, t);
+      const a = project(p.tip), b = project(vec.add(p.tip, vec.mul(p.u, 140)));
+      return { x: b.x - a.x, y: b.y - a.y };
+    };
+    const jump = (lvlTilt: number) => {
+      const th = makeThrow({ x: (rng() - 0.5) * 300, y: (rng() - 0.5) * 300 }, lvlTilt, rng);
+      const a = tailOffset(1, th), b = tailOffset(1 - dt, th);
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    };
+    for (let i = 0; i < 200; i++) {
+      expect(jump(3)).toBeLessThan(13); // Profi (Rest kommt vom Bogen der Flugbahn)
+      expect(jump(36)).toBeLessThan(17); // Anfänger eiert noch etwas – nach dem Abwurf sind es ca. 50 mm pro Bild
     }
   });
 
-  it('Drehimpuls klingt im Flug ab und schwingt über', () => {
-    const w = { eq: 30, amp: 40, omega: 2 * Math.PI * 1.4, damp: 1.6, phase: 0, depthEq: 0.9, pitchAmp: 0.1 };
-    const angles = Array.from({ length: 101 }, (_, i) => wobbleAngle(w, i / 100));
-    expect(Math.abs(angles[0] - 30)).toBeCloseTo(40);
-    expect(Math.abs(angles[100] - 30)).toBeLessThan(40 * Math.exp(-1.6) + 0.01);
-    // Überschwingen: die Abweichung wechselt im Flug das Vorzeichen
-    expect(angles.some((a) => a < 30) && angles.some((a) => a > 30)).toBe(true);
-    for (let i = 0; i <= 100; i++) {
-      const d = wobbleDepth(w, i / 100);
-      expect(d).toBeGreaterThanOrEqual(0.68);
-      expect(d).toBeLessThanOrEqual(1.12);
-    }
-  });
-
-  it('Perspektive: Pfeile links neigen nach links, rechts nach rechts', () => {
-    expect(perspectiveAngle(-150, 0)).toBeLessThan(0);
-    expect(perspectiveAngle(150, 0)).toBeGreaterThan(0);
-    expect(Math.abs(perspectiveAngle(0, -100))).toBeLessThan(1);
+  it('Drall: die Flights drehen sich im Flug um die Längsachse', () => {
+    const th = makeThrow(T20, 10, seededRng(4));
+    const a = poseAt(th, 0.2).e1, b = poseAt(th, 0.6).e1;
+    expect(a.x * b.x + a.y * b.y + a.z * b.z).toBeLessThan(0.95);
   });
 });

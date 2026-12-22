@@ -6,7 +6,7 @@ Dart-Scoring als installierbare Progressive Web App – läuft komplett offline,
 
 **Feedback:** Jeder Knopf gibt sofort Haptik (Android: Vibration, iPhone ab iOS 18: System-Tick). Jeder Wurf fühlt sich einheitlich an, Bedienknöpfe etwas leichter, Bust kräftiger, Sieg mit eigenem Muster. Stärke, Klick-Ton und Signaltöne sind in den Einstellungen wählbar.
 
-**KI-Würfe:** Die KI wirft sichtbar auf eine animierte Scheibe (ca. 3 s pro Pfeil, Landepunkt aus dem Streuungsmodell, „Plopp“ per Web Audio). Einstellbar: Sofort / Schnell / Realistisch; Antippen spult vor.
+**KI-Würfe:** Die KI wirft sichtbar auf eine animierte Scheibe (ca. 3 s pro Pfeil, Landepunkt aus dem Streuungsmodell, „Plopp“ per Web Audio). Die Pfeile sind echte 3D-Körper (`src/ui/components/dartPhysics.ts`): Flugbogen im Raum, gedämpfte Gier-/Nickschwingung mit Überschwingen, Drall, perspektivische Projektion aus Werfersicht. Einstellbar: Sofort / Schnell / Realistisch; Antippen spult vor.
 
 ## Installation auf dem Handy
 
