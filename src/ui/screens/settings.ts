@@ -78,6 +78,8 @@ export async function settingsScreen(root: HTMLElement) {
       h('h2', null, t('settings.aiAnim')),
       seg([['off', t('settings.aiAnim.off')], ['fast', t('settings.aiAnim.fast')], ['realistic', t('settings.aiAnim.realistic')]], st.aiAnim, (v) => void set({ aiAnim: v }), t('settings.aiAnim')),
       h('p', { class: 'muted small', style: 'margin:6px 0 0' }, t('settings.aiAnimHint')),
+      st.aiAnim !== 'off' ? h('div', { class: 'field', style: 'margin-top:8px' }, h('span', { class: 'label' }, t('settings.flightTempo')),
+        seg([['slowmo', t('settings.flightTempo.slowmo')], ['real', t('settings.flightTempo.real')]], st.flightTempo, (v) => void set({ flightTempo: v }), t('settings.flightTempo'))) : null,
       sw(t('settings.plopSound'), 'plopSound'),
       h('h2', null, t('settings.theme')),
       seg([['system', t('settings.theme.system')], ['dark', t('settings.theme.dark')], ['light', t('settings.theme.light')]], st.theme, (v) => { void set({ theme: v }).then(applyTheme); }, t('settings.theme')),

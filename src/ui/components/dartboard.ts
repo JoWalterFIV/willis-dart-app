@@ -119,10 +119,18 @@ function boardGroup(): SVGGElement {
 export type ThrowSpeed = 'realistic' | 'fast';
 
 /** Zeitplan je Pfeil (ms); dazu kommt die Pause zwischen den Pfeilen im Spiel-Screen. */
-export const THROW_TIMING: Record<ThrowSpeed, { aim: number; flight: number; hold: number }> = {
-  realistic: { aim: 1000, flight: 420, hold: 450 },
-  fast: { aim: 140, flight: 120, hold: 80 },
+export const THROW_TIMING: Record<ThrowSpeed, { aim: number; hold: number; pause: number; tumble: number }> = {
+  realistic: { aim: 1000, hold: 450, pause: 2900, tumble: 850 },
+  fast: { aim: 280, hold: 160, pause: 900, tumble: 520 },
 };
+
+/** Flugdauer (ms): Zeitlupe (gut zu sehen) oder echt (~0,15 s wie ein echter Pfeil). */
+export const FLIGHT_MS: Record<'slowmo' | 'real', number> = { slowmo: 420, real: 150 };
+
+export interface AIBoardOptions {
+  speed: ThrowSpeed;
+  flight: 'slowmo' | 'real';
+}
 
 export interface AIBoard {
   el: HTMLElement;
@@ -217,7 +225,7 @@ function renderShadow(g: SVGGElement, pose: DartPose) {
 
 const ease = (t: number) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
 
-export function aiBoard(): AIBoard {
+export function aiBoard(opts: AIBoardOptions = { speed: 'realistic', flight: 'slowmo' }): AIBoard {
   const wrap = document.createElement('div');
   wrap.className = 'board-wrap ai-board';
   wrap.style.aspectRatio = `${2 * VIEW} / ${2 * VIEW + TOP_MARGIN}`;
@@ -294,7 +302,8 @@ export function aiBoard(): AIBoard {
     cancel: () => { cancelled = true; },
     async throwDart(shot: Shot, res: ResolvedThrow) {
       if (cancelled) return;
-      const tm = THROW_TIMING[skip ? 'fast' : 'realistic'];
+      const tm = THROW_TIMING[skip ? 'fast' : opts.speed];
+      const flightMs = skip ? Math.min(140, FLIGHT_MS[opts.flight]) : FLIGHT_MS[opts.flight];
       // 1. Zielen: Fadenkreuz gleitet zum Zielpunkt, leichtes Zittern
       const ax = shot.aim.x, ay = -shot.aim.y;
       const sx = cx, sy = cy;
@@ -321,7 +330,7 @@ export function aiBoard(): AIBoard {
       trail.setAttribute('opacity', '0.45');
       const trailPts: string[] = [];
       const tc = res.tContact;
-      await tween(tm.flight * tc, (tau) => {
+      await tween(flightMs * tc, (tau) => {
         const t = tau * tc;
         const pose = poseAt(th, t);
         renderDart(dart, pose);
@@ -349,7 +358,7 @@ export function aiBoard(): AIBoard {
         const side = Math.random() < 0.5 ? -1 : 1;
         const p0 = contactPose.tip;
         const flip = 1.6 + Math.random() * 1.6; // Überschläge (halbe Umdrehungen)
-        await tween(skip ? 220 : 850, (t) => {
+        await tween(skip ? 220 : tm.tumble, (t) => {
           const tip: Vec3 = {
             x: p0.x + side * (30 + 40 * t) * t,
             y: p0.y - 70 * t + 620 * t * t,
@@ -410,7 +419,7 @@ export function aiBoard(): AIBoard {
     async pullOut() {
       cross.setAttribute('opacity', '0');
       // Bild der fertigen Aufnahme stehen lassen, dann Pfeile ziehen
-      await wait(2900);
+      await wait(THROW_TIMING[opts.speed].pause);
       const list = [...darts.children, ...shadows.children];
       await tween(380, (t) => list.forEach((d) => d.setAttribute('opacity', String((d.parentNode === shadows ? 0.3 : 1) * (1 - t)))));
       darts.replaceChildren();

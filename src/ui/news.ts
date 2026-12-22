@@ -7,6 +7,14 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '0.9.0',
+    date: '22.12.2026',
+    items: [
+      '„Schnell" zeigt jetzt auch die animierte Scheibe – mit kurzen Pausen (ca. 3 s pro Aufnahme).',
+      'Neue Einstellung „Flugtempo": Zeitlupe (0,4 s) oder Echt (0,15 s, wie ein echter Pfeil).',
+    ],
+  },
+  {
     version: '0.8.3',
     date: '22.12.2026',
     items: [

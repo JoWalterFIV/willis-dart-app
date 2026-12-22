@@ -165,10 +165,11 @@ export async function gameScreen(root: HTMLElement, params: string[]) {
     }
     busy = true;
     const mode = animMode();
-    if (mode === 'realistic' && !aiView) aiView = aiBoard();
+    if (mode !== 'off' && !aiView) aiView = aiBoard({ speed: mode, flight: appSettings().flightTempo });
     render();
-    let delay = mode === 'off' ? 30 : 600;
+    let delay = 30;
     if (mode === 'realistic') delay = aiView!.skipped() ? 120 : visitDartCount() === 0 ? 700 : 1000;
+    else if (mode === 'fast') delay = aiView!.skipped() ? 80 : visitDartCount() === 0 ? 250 : 220;
     aiTimer = window.setTimeout(() => void aiStep(p), delay);
   }
 

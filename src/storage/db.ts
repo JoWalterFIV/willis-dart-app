@@ -16,6 +16,8 @@ export interface AppSettings {
   iosHapticOn: 'down' | 'up';
   /** KI-Würfe: aus (sofort), schnell, realistisch (animierte Scheibe, ca. 3 s pro Pfeil). */
   aiAnim: 'off' | 'fast' | 'realistic';
+  /** Flugtempo der animierten KI-Pfeile: Zeitlupe (0,42 s) oder echt (~0,15 s). */
+  flightTempo: 'slowmo' | 'real';
   theme: 'system' | 'dark' | 'light';
   offlineReady: boolean;
 }
@@ -28,6 +30,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   vibrationStrength: 'normal',
   iosHapticOn: 'down',
   aiAnim: 'realistic',
+  flightTempo: 'slowmo',
   theme: 'system',
   offlineReady: false,
 };
