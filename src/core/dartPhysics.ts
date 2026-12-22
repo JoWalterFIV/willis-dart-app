@@ -198,8 +198,8 @@ export function collide(x: number, y: number, stuck: DartPose[], rand: Rand = Ma
   // Meist wird abgelenkt; echte Bouncer sind selten (am ehesten Spitze auf Barrel/Spitze)
   if (b.part === 'shaft' && b.dist < 1.0 && r < 0.12) kind = 'robin';
   else if (b.part === 'flight') kind = r < 0.03 ? 'bounce' : 'deflect';
-  else if (b.part === 'tip') kind = r < 0.2 ? 'bounce' : 'deflect';
-  else kind = r < 0.05 ? 'bounce' : 'deflect';
+  else if (b.part === 'tip') kind = r < 0.1 ? 'bounce' : 'deflect';
+  else kind = r < 0.025 ? 'bounce' : 'deflect';
   // Ablenkung: vom getroffenen Pfeil weg, einige Millimeter
   const away = Math.hypot(x - b.p.x, y - b.p.y) > 0.01 ? { x: (x - b.p.x), y: (y - b.p.y) } : { x: rand() - 0.5, y: rand() - 0.5 };
   const al = Math.hypot(away.x, away.y) || 1;
@@ -230,13 +230,15 @@ export function surfaceAt(x: number, y: number, rand: Rand = Math.random): { sur
       const toBoundary = Math.abs(((((deg + 9) % 18) + 18) % 18) - 9); // Grad bis zur nächsten Segmentgrenze
       nearRadial = r * Math.sin(((9 - toBoundary) * Math.PI) / 180) < WIRE_HIT;
     }
-    if (nearRing || nearRadial) return { surface: 'wire', bounce: rand() < 0.05 }; // meist rutscht die Spitze ins Feld
+    if (nearRing || nearRadial) return { surface: 'wire', bounce: rand() < 0.015 }; // fast immer rutscht die Spitze ins Feld
     return { surface: 'sisal', bounce: false };
   }
-  if (Math.abs(r - L.boardR) < 3) return { surface: 'edge', bounce: true };
+  // harter Rand: etwa jeder zweite Pfeil prallt ab, sonst steckt er im Sisal-Rand
+  if (Math.abs(r - L.boardR) < 2) return { surface: 'edge', bounce: rand() < 0.5 };
   if (r < L.boardR) {
-    if (Math.abs(r - L.ringWireR) < WIRE_HIT + 0.3) return { surface: 'number', bounce: rand() < 0.6 };
-    // Draht-Ziffern: grob die Fläche einer Zahl, die Spitze trifft nur einen Teil der Drähte
+    if (Math.abs(r - L.ringWireR) < WIRE_HIT + 0.3) return { surface: 'number', bounce: rand() < 0.15 };
+    // Draht-Ziffern: In der Fläche einer Zahl trifft die Spitze zu ca. 40 % einen Ziffern-Draht –
+    // dann prallt sie immer ab (sonst steckt sie im Sisal zwischen den Drähten).
     const deg = (Math.atan2(x, -y) * 180) / Math.PI;
     const idx = Math.round((((deg % 360) + 360) % 360) / 18) % 20;
     const tang = r * Math.sin(((deg - idx * 18) * Math.PI) / 180);

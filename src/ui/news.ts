@@ -7,6 +7,16 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '0.10.1',
+    date: '22.12.2026',
+    items: [
+      'Deutlich weniger Draht-Abpraller im Spielfeld: Die Spitze rutscht fast immer ins Feld.',
+      'Trifft die Spitze eine Ziffer, prallt der Pfeil ab – wie in echt.',
+      'Surround so groß wie ein echter (ca. 68 cm): weit danebengegangene Pfeile stecken im Schaumstoff. Am harten Rand prallt nur noch etwa jeder zweite ab.',
+      'Pfeil-an-Pfeil-Bouncer halb so häufig. KI-Stärken neu kalibriert.',
+    ],
+  },
+  {
     version: '0.10.0',
     date: '22.12.2026',
     items: [

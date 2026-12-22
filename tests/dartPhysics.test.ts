@@ -169,9 +169,14 @@ describe('Oberflächen der Scheibe', () => {
     expect(surfaceAt(0, -R.tripleInner, rng).surface).toBe('wire'); // genau auf dem Triple-Draht
     expect(surfaceAt(0, -(R.doubleOuter + 10), rng).surface).toBe('sisal'); // schwarzer Rand zwischen Doppel und Zahlen
     expect(surfaceAt(0, -BOARD_LAYOUT.ringWireR, rng).surface).toBe('number'); // weißer Zahlenring-Draht
-    expect(surfaceAt(0, -BOARD_LAYOUT.boardR, rng)).toEqual({ surface: 'edge', bounce: true });
+    expect(surfaceAt(0, -BOARD_LAYOUT.boardR, rng).surface).toBe('edge');
     expect(surfaceAt(0, -230, rng)).toEqual({ surface: 'foam', bounce: false });
-    expect(surfaceAt(0, -300, rng)).toEqual({ surface: 'wall', bounce: true });
+    expect(surfaceAt(0, -320, rng)).toEqual({ surface: 'foam', bounce: false }); // großer Surround wie in echt
+    expect(surfaceAt(0, -400, rng)).toEqual({ surface: 'wall', bounce: true });
+    // Rand: etwa jeder zweite prallt ab
+    const edgeBounces = Array.from({ length: 400 }, () => surfaceAt(0, -BOARD_LAYOUT.boardR, rng).bounce).filter(Boolean).length;
+    expect(edgeBounces).toBeGreaterThan(150);
+    expect(edgeBounces).toBeLessThan(250);
   });
 
   it('radialer Draht zwischen 20 und 1 wird erkannt, Segmentmitte nicht', async () => {
@@ -184,15 +189,15 @@ describe('Oberflächen der Scheibe', () => {
 
   it('Abpraller an Rand/Wand zählen 0, Schaumstoff steckt (0 Punkte)', () => {
     const rng = seededRng(3);
-    const edge = resolveThrow({ dart: { ring: 'MISS', number: null }, x: 0, y: 213 }, 3, [], rng);
-    expect(edge.contact.kind).toBe('bounce');
+    let edge = resolveThrow({ dart: { ring: 'MISS', number: null }, x: 0, y: 213 }, 3, [], rng);
+    while (edge.contact.kind !== 'bounce') edge = resolveThrow({ dart: { ring: 'MISS', number: null }, x: 0, y: 213 }, 3, [], rng);
     expect(edge.contact.surface).toBe('edge');
     expect(edge.pose).toBeNull();
     const foam = resolveThrow({ dart: { ring: 'MISS', number: null }, x: 0, y: 230 }, 3, [], rng);
     expect(foam.contact.kind).toBe('clean');
     expect(foam.contact.surface).toBe('foam');
     expect(foam.pose).not.toBeNull();
-    const wall = resolveThrow({ dart: { ring: 'MISS', number: null }, x: 0, y: 320 }, 3, [], rng);
+    const wall = resolveThrow({ dart: { ring: 'MISS', number: null }, x: 0, y: 420 }, 3, [], rng);
     expect(wall.contact.surface).toBe('wall');
     expect(wall.dart.ring).toBe('MISS');
   });

@@ -39,16 +39,16 @@ export const FORM_SPREAD = 0.12;
 
 // prettier-ignore
 export const AI_PROFILES: Record<AILevel, AIProfile> = {
-  1:  { name: 'Anfänger', targetAverage: 15, targetDoubleRate: 0.03, targetDartsPerLeg: 100, targetMPR: 0.4, sigma: 46.7, cricketSigma: 76.5, style: 'beginner', scoring: 'S20', tilt: 36, randomField: 0.3 },
-  2:  { name: 'Gelegenheit', targetAverage: 20, targetDoubleRate: 0.04, targetDartsPerLeg: 75, targetMPR: 0.6, sigma: 36.4, cricketSigma: 50.3, style: 'beginner', scoring: 'S20', tilt: 30, randomField: 0.3 },
-  3:  { name: 'Kneipe', targetAverage: 26, targetDoubleRate: 0.06, targetDartsPerLeg: 58, targetMPR: 0.9, sigma: 30.4, cricketSigma: 33.2, style: 'beginner', scoring: 'T20', tilt: 24, randomField: 0.3 },
-  4:  { name: 'Hobby', targetAverage: 33, targetDoubleRate: 0.09, targetDartsPerLeg: 46, targetMPR: 1.2, sigma: 23.3, cricketSigma: 27.8, style: 'pro', scoring: 'T20', tilt: 18, randomField: 0.1 },
-  5:  { name: 'Vereinsneuling', targetAverage: 40, targetDoubleRate: 0.13, targetDartsPerLeg: 38, targetMPR: 1.5, sigma: 19.0, cricketSigma: 23.0, style: 'pro', scoring: 'T20', tilt: 14, randomField: 0.05 },
-  6:  { name: 'Vereinsspieler', targetAverage: 50, targetDoubleRate: 0.18, targetDartsPerLeg: 30, targetMPR: 1.9, sigma: 14.8, cricketSigma: 18.8, style: 'pro', scoring: 'T20', tilt: 11, randomField: 0 },
-  7:  { name: 'Liga', targetAverage: 60, targetDoubleRate: 0.23, targetDartsPerLeg: 25, targetMPR: 2.3, sigma: 11.9, cricketSigma: 15.9, style: 'pro', scoring: 'T20', tilt: 8, randomField: 0 },
-  8:  { name: 'Stark', targetAverage: 70, targetDoubleRate: 0.28, targetDartsPerLeg: 21, targetMPR: 2.7, sigma: 9.7, cricketSigma: 13.5, style: 'pro', scoring: 'T20', tilt: 6, randomField: 0 },
-  9:  { name: 'Sehr stark', targetAverage: 85, targetDoubleRate: 0.35, targetDartsPerLeg: 18, targetMPR: 3.1, sigma: 7.1, cricketSigma: 11.7, style: 'pro', scoring: 'T20', tilt: 5, randomField: 0 },
-  10: { name: 'Profi', targetAverage: 100, targetDoubleRate: 0.42, targetDartsPerLeg: 15, targetMPR: 3.5, sigma: 5.3, cricketSigma: 10.1, style: 'pro', scoring: 'T20', tilt: 3, randomField: 0 },
+  1:  { name: 'Anfänger', targetAverage: 15, targetDoubleRate: 0.03, targetDartsPerLeg: 100, targetMPR: 0.4, sigma: 46.5, cricketSigma: 74.8, style: 'beginner', scoring: 'S20', tilt: 36, randomField: 0.3 },
+  2:  { name: 'Gelegenheit', targetAverage: 20, targetDoubleRate: 0.04, targetDartsPerLeg: 75, targetMPR: 0.6, sigma: 36.4, cricketSigma: 50.7, style: 'beginner', scoring: 'S20', tilt: 30, randomField: 0.3 },
+  3:  { name: 'Kneipe', targetAverage: 26, targetDoubleRate: 0.06, targetDartsPerLeg: 58, targetMPR: 0.9, sigma: 30.2, cricketSigma: 32.8, style: 'beginner', scoring: 'T20', tilt: 24, randomField: 0.3 },
+  4:  { name: 'Hobby', targetAverage: 33, targetDoubleRate: 0.09, targetDartsPerLeg: 46, targetMPR: 1.2, sigma: 23.5, cricketSigma: 27.8, style: 'pro', scoring: 'T20', tilt: 18, randomField: 0.1 },
+  5:  { name: 'Vereinsneuling', targetAverage: 40, targetDoubleRate: 0.13, targetDartsPerLeg: 38, targetMPR: 1.5, sigma: 19.0, cricketSigma: 23.3, style: 'pro', scoring: 'T20', tilt: 14, randomField: 0.05 },
+  6:  { name: 'Vereinsspieler', targetAverage: 50, targetDoubleRate: 0.18, targetDartsPerLeg: 30, targetMPR: 1.9, sigma: 15.0, cricketSigma: 19.0, style: 'pro', scoring: 'T20', tilt: 11, randomField: 0 },
+  7:  { name: 'Liga', targetAverage: 60, targetDoubleRate: 0.23, targetDartsPerLeg: 25, targetMPR: 2.3, sigma: 12.0, cricketSigma: 16.0, style: 'pro', scoring: 'T20', tilt: 8, randomField: 0 },
+  8:  { name: 'Stark', targetAverage: 70, targetDoubleRate: 0.28, targetDartsPerLeg: 21, targetMPR: 2.7, sigma: 9.8, cricketSigma: 13.5, style: 'pro', scoring: 'T20', tilt: 6, randomField: 0 },
+  9:  { name: 'Sehr stark', targetAverage: 85, targetDoubleRate: 0.35, targetDartsPerLeg: 18, targetMPR: 3.1, sigma: 7.2, cricketSigma: 11.7, style: 'pro', scoring: 'T20', tilt: 5, randomField: 0 },
+  10: { name: 'Profi', targetAverage: 100, targetDoubleRate: 0.42, targetDartsPerLeg: 15, targetMPR: 3.5, sigma: 5.3, cricketSigma: 10.3, style: 'pro', scoring: 'T20', tilt: 3, randomField: 0 },
 };
 
 /** Abbildung der alten Skala (1–5, Ø 30/45/60/75/90) auf die neue. */

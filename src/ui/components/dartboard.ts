@@ -12,7 +12,8 @@ import { poseAt, project, shadowOf, tipAt, vec, type DartPose, type ResolvedThro
 const NUM_R = BOARD_LAYOUT.numberR; // Zahlen
 const RING_R = BOARD_LAYOUT.ringWireR; // weißer Ring außen um die Zahlen
 const BOARD_R = BOARD_LAYOUT.boardR; // Rand des Sisal-Boards
-const SURROUND_R = BOARD_LAYOUT.surroundR; // Auffangring
+const SURROUND_R = BOARD_LAYOUT.surroundR; // Auffangring (reicht über den Bildrand hinaus)
+const LED_R = 238; // LED-Ring auf dem Surround (nur Optik)
 const VIEW = 248; // viewBox -248..248
 const TOP_MARGIN = 60;
 
@@ -66,8 +67,8 @@ function boardGroup(): SVGGElement {
   // Surround mit LED-Ring
   g.append(
     s('circle', { r: SURROUND_R, fill: `url(#${id}-sur)` }),
-    s('circle', { r: SURROUND_R - 3, fill: 'none', stroke: '#ffffff', 'stroke-width': 3, opacity: 0.55, filter: `url(#${id}-glow)` }),
-    s('circle', { r: SURROUND_R - 3, fill: 'none', stroke: '#f4f7ff', 'stroke-width': 1.1, opacity: 0.95 }),
+    s('circle', { r: LED_R, fill: 'none', stroke: '#ffffff', 'stroke-width': 3, opacity: 0.55, filter: `url(#${id}-glow)` }),
+    s('circle', { r: LED_R, fill: 'none', stroke: '#f4f7ff', 'stroke-width': 1.1, opacity: 0.95 }),
     s('circle', { r: BOARD_R, fill: COLORS.outer }),
   );
   // Segmente

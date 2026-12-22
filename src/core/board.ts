@@ -20,7 +20,7 @@ export const BOARD_LAYOUT = {
   numberR: 196, // Mitte der Ziffern
   ringWireR: 208, // weißer Draht außen um die Zahlen
   boardR: 213, // harter Rand des Sisal-Boards
-  surroundR: 244, // Schaumstoff-Auffangring
+  surroundR: 340, // Schaumstoff-Auffangring (ca. 68 cm Durchmesser wie ein echter Surround)
 } as const;
 
 /** Winkel (Grad, 0 = oben, im Uhrzeigersinn) der Segmentmitte einer Zahl. */
