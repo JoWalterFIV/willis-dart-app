@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { makeThrow, poseAt, project, screenAngle, tipAt, vec, CAMERA } from '../src/ui/components/dartPhysics';
+import { makeThrow, poseAt, project, screenAngle, tipAt, vec, CAMERA } from '../src/core/dartPhysics';
 import { seededRng } from '../src/core/ai';
+import { collide, resolveThrow } from '../src/core/dartPhysics';
+import { T as TT, S as SS } from '../src/core/dart';
+import { segmentAt } from '../src/core/board';
 
 const sd = (xs: number[]) => {
   const m = xs.reduce((a, b) => a + b, 0) / xs.length;
@@ -83,5 +86,58 @@ describe('3D-Pfeil: Wurfbild und Schwingung', () => {
     const th = makeThrow(T20, 10, seededRng(4));
     const a = poseAt(th, 0.2).e1, b = poseAt(th, 0.6).e1;
     expect(a.x * b.x + a.y * b.y + a.z * b.z).toBeLessThan(0.95);
+  });
+});
+
+
+describe('Kollisionen mit steckenden Pfeilen', () => {
+  const stuckAt = (x: number, y: number) => poseAt(makeThrow({ x, y }, 3, seededRng(11)), 1);
+
+  it('ohne steckende Pfeile immer sauber', () => {
+    const r = resolveThrow({ dart: TT(20), x: 0, y: 103 }, 3, [], seededRng(1));
+    expect(r.contact.kind).toBe('clean');
+    expect(r.dart).toEqual(TT(20));
+    expect(r.pose!.tip).toEqual({ x: 0, y: -103, z: 0 });
+  });
+
+  it('Treffer direkt auf die Spitze eines steckenden Pfeils: Bouncer oder Ablenker, nie sauber', () => {
+    const rng = seededRng(2);
+    const kinds = new Set<string>();
+    for (let i = 0; i < 300; i++) {
+      const c = collide(0.3, -103, [stuckAt(0, -103)], rng);
+      kinds.add(c.kind);
+      expect(c.kind).not.toBe('clean');
+    }
+    expect(kinds.has('bounce')).toBe(true);
+    expect(kinds.has('deflect')).toBe(true);
+  });
+
+  it('Bouncer und Robin Hood zählen 0, Ablenker zählt das neue Feld', () => {
+    const rng = seededRng(3);
+    let bounce = 0, deflect = 0;
+    for (let i = 0; i < 400; i++) {
+      const r = resolveThrow({ dart: TT(20), x: 0.3, y: 103 }, 3, [stuckAt(0, -103)], rng);
+      if (r.contact.kind === 'bounce' || r.contact.kind === 'robin') {
+        expect(r.dart.ring).toBe('MISS');
+        if (r.contact.kind === 'bounce') expect(r.pose).toBeNull();
+        bounce++;
+      } else if (r.contact.kind === 'deflect') {
+        expect(r.dart).toEqual(segmentAt(r.contact.land.x, -r.contact.land.y));
+        expect(Math.hypot(r.contact.land.x - 0.3, r.contact.land.y + 103)).toBeGreaterThan(3.9);
+        deflect++;
+      }
+    }
+    expect(deflect).toBeGreaterThan(bounce); // Ablenker sind häufiger als Bouncer
+  });
+
+  it('weit entfernt von steckenden Pfeilen: sauber', () => {
+    const rng = seededRng(4);
+    for (let i = 0; i < 100; i++) expect(collide(80, 60, [stuckAt(0, -103)], rng).kind).toBe('clean');
+  });
+
+  it('weit daneben: steckt sichtbar am Rand des Auffangrings', () => {
+    const r = resolveThrow({ dart: { ring: 'MISS', number: null }, x: 0, y: -400 }, 3, [], seededRng(5));
+    expect(Math.hypot(r.pose!.tip.x, r.pose!.tip.y)).toBeCloseTo(232);
+    expect(SS(1).ring).toBe('S');
   });
 });

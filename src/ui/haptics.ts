@@ -209,6 +209,88 @@ export function plop(volume = 1) {
   }
 }
 
+/** Hilfsfunktion: kurzer gefilterter Rauschimpuls. */
+function noiseBurst(c: AudioContext, t0: number, ms: number, freq: number, q: number, gain: number, type: BiquadFilterType = 'bandpass') {
+  const len = Math.max(1, Math.floor(c.sampleRate * (ms / 1000)));
+  const buf = c.createBuffer(1, len, c.sampleRate);
+  const data = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 4);
+  const src = c.createBufferSource();
+  src.buffer = buf;
+  const f = c.createBiquadFilter();
+  f.type = type;
+  f.frequency.value = freq;
+  f.Q.value = q;
+  const g = c.createGain();
+  g.gain.value = gain;
+  src.connect(f).connect(g).connect(c.destination);
+  src.start(t0);
+}
+
+/** Hilfsfunktion: abklingender Sinuston (Teilton). */
+function ping(c: AudioContext, t0: number, freq: number, ms: number, gain: number, endFreq?: number) {
+  const o = c.createOscillator();
+  const g = c.createGain();
+  o.frequency.setValueAtTime(freq, t0);
+  if (endFreq) o.frequency.exponentialRampToValueAtTime(endFreq, t0 + ms / 1000);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(gain, t0 + 0.002);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + ms / 1000);
+  o.connect(g).connect(c.destination);
+  o.start(t0);
+  o.stop(t0 + ms / 1000 + 0.02);
+}
+
+/** „Klack": Metall auf Metall (Pfeil trifft Pfeil). */
+export function klack(volume = 1) {
+  if (!cfg.plopSound) return;
+  try {
+    const c = audio();
+    if (!c) return;
+    const t0 = c.currentTime;
+    noiseBurst(c, t0, 18, 4200, 1.2, 0.5 * volume);
+    ping(c, t0, 2650, 90, 0.18 * volume);
+    ping(c, t0, 3870, 60, 0.12 * volume);
+    ping(c, t0, 1720, 120, 0.08 * volume);
+  } catch {
+    /* ignorieren */
+  }
+}
+
+/** Abgeprallter Pfeil landet auf dem Boden: dumpfer Aufprall, Klirren, kleiner Nachhüpfer. */
+export function floorDrop(volume = 1) {
+  if (!cfg.plopSound) return;
+  try {
+    const c = audio();
+    if (!c) return;
+    const t0 = c.currentTime;
+    ping(c, t0, 140, 110, 0.35 * volume, 55);
+    noiseBurst(c, t0, 40, 900, 0.8, 0.35 * volume);
+    noiseBurst(c, t0 + 0.005, 25, 3200, 1.5, 0.25 * volume);
+    ping(c, t0 + 0.005, 2300, 70, 0.07 * volume);
+    // Nachhüpfer
+    noiseBurst(c, t0 + 0.17, 20, 2800, 1.5, 0.14 * volume);
+    ping(c, t0 + 0.17, 120, 60, 0.12 * volume, 60);
+    noiseBurst(c, t0 + 0.27, 12, 2600, 1.5, 0.06 * volume);
+  } catch {
+    /* ignorieren */
+  }
+}
+
+/** Robin Hood: Spitze bohrt sich in den Schaft des anderen Pfeils – trockenes „Tock". */
+export function robinTock(volume = 1) {
+  if (!cfg.plopSound) return;
+  try {
+    const c = audio();
+    if (!c) return;
+    const t0 = c.currentTime;
+    ping(c, t0, 720, 70, 0.35 * volume, 420);
+    noiseBurst(c, t0, 25, 1500, 1, 0.3 * volume);
+  } catch {
+    /* ignorieren */
+  }
+}
+
 /** Audio im Tap-Handler entsperren (iOS/Chrome erlauben Ton erst nach einer Nutzergeste). */
 export function unlockAudio() {
   if (!cfg.plopSound && !cfg.sound && !cfg.clickTone) return;

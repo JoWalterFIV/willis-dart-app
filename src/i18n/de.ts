@@ -113,6 +113,8 @@ export const de = {
   'game.mpr': 'MPR',
   'game.otherNumber': 'Andere Zahl',
   'game.endVisit': 'Rest daneben',
+  'game.bouncer': 'Bouncer!',
+  'game.robinHood': 'Robin Hood!',
 
   // Ergebnis
   'result.title': 'Ergebnis',

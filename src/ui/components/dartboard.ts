@@ -4,8 +4,9 @@ import { s } from '../dom';
 import { BOARD_ORDER, R } from '../../core/board';
 import { dartLabel } from '../../core/dart';
 import type { Shot } from '../../core/ai';
-import { plop } from '../haptics';
-import { makeThrow, poseAt, project, shadowOf, tipAt, vec, type DartPose, type Vec3 } from './dartPhysics';
+import { floorDrop, klack, plop, robinTock } from '../haptics';
+import { t } from '../../i18n';
+import { poseAt, project, shadowOf, tipAt, vec, type DartPose, type ResolvedThrow, type Vec3 } from '../../core/dartPhysics';
 
 /** Maße (mm): Spielfeld bis R.doubleOuter (170), Zahlenring, Board-Rand, Surround. */
 const NUM_R = 196; // Zahlen
@@ -125,8 +126,8 @@ export const THROW_TIMING: Record<ThrowSpeed, { aim: number; flight: number; hol
 
 export interface AIBoard {
   el: HTMLElement;
-  /** Animiert einen Wurf bis zum Einschlag; tiltMax = maximale seitliche Neigung (Grad, je nach Spielstärke). */
-  throwDart(shot: Shot, tiltMax?: number): Promise<void>;
+  /** Animiert einen bereits aufgelösten Wurf (Zielen, Flug, Einschlag bzw. Ablenker/Bouncer/Robin Hood). */
+  throwDart(shot: Shot, res: ResolvedThrow): Promise<void>;
   /** Pfeile ziehen (ausblenden). */
   pullOut(): Promise<void>;
   /** Wurde per Tipp vorgespult? */
@@ -280,11 +281,18 @@ export function aiBoard(): AIBoard {
     });
   const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, cancelled ? 0 : skip ? Math.min(ms, 60) : ms));
 
+  const showLabel = (text: string) => {
+    label.textContent = text;
+    label.classList.remove('show');
+    void label.offsetWidth;
+    label.classList.add('show');
+  };
+
   return {
     el: wrap,
     skipped: () => skip,
     cancel: () => { cancelled = true; },
-    async throwDart(shot: Shot, tiltMax = 10) {
+    async throwDart(shot: Shot, res: ResolvedThrow) {
       if (cancelled) return;
       const tm = THROW_TIMING[skip ? 'fast' : 'realistic'];
       // 1. Zielen: Fadenkreuz gleitet zum Zielpunkt, leichtes Zittern
@@ -303,22 +311,18 @@ export function aiBoard(): AIBoard {
       cy = ay;
       if (cancelled) return;
 
-      // 2. Flug im Bogen: von „der Hand" unten über einen Scheitel ins Ziel, dabei kleiner werdend
-      let lx = shot.x, ly = -shot.y;
-      const r = Math.hypot(lx, ly);
-      if (r > SURROUND_R - 6) { // weit daneben: am Rand des Surrounds zeigen
-        lx = (lx / r) * (SURROUND_R - 6);
-        ly = (ly / r) * (SURROUND_R - 6);
-      }
-      // 3D-Wurf: Bahn im Raum, Lage mit gedämpften Schwingungen und Drall; Kamera am Abwurf
-      const th = makeThrow({ x: lx, y: ly }, tiltMax);
+      // 2. Flug: 3D-Bahn bis zur Berührung (Scheibe oder steckender Pfeil)
+      const th = res.th;
+      const kind = res.contact.kind;
       const dart = s('g', { class: 'ai-dart', opacity: 0 });
       const shadow = s('g', { opacity: 0 });
       darts.append(dart);
       shadows.append(shadow);
       trail.setAttribute('opacity', '0.45');
       const trailPts: string[] = [];
-      await tween(tm.flight, (t) => {
+      const tc = res.tContact;
+      await tween(tm.flight * tc, (tau) => {
+        const t = tau * tc;
         const pose = poseAt(th, t);
         renderDart(dart, pose);
         dart.setAttribute('opacity', String(Math.min(1, t * 5)));
@@ -330,25 +334,72 @@ export function aiBoard(): AIBoard {
         trail.setAttribute('d', `M ${trailPts.join(' L ')}`);
       });
       if (cancelled) return;
-      const stuck = poseAt(th, 1);
-      renderDart(dart, stuck);
-      renderShadow(shadow, stuck);
-      shadow.setAttribute('opacity', '0.3');
-      // 3. Einschlag
-      plop(skip ? 0.6 : 1);
       cross.setAttribute('opacity', '0');
       void tween(450, (t) => trail.setAttribute('opacity', String(0.45 * (1 - t))));
-      const ripple = s('circle', { cx: lx, cy: ly, r: 3, fill: 'none', stroke: '#fff', 'stroke-width': 1.2, opacity: 0.9 });
-      shadows.append(ripple);
-      void tween(260, (t) => {
-        ripple.setAttribute('r', String(3 + t * 14));
-        ripple.setAttribute('opacity', String(0.9 * (1 - t)));
-        if (t >= 1) ripple.remove();
-      });
-      label.textContent = dartLabel(shot.dart);
-      label.classList.remove('show');
-      void label.offsetWidth;
-      label.classList.add('show');
+      const contactPose = poseAt(th, tc);
+
+      if (kind === 'bounce') {
+        // 3a. Bouncer: Klack, Pfeil springt zurück, überschlägt sich und fällt aus dem Bild – dann Aufprall am Boden
+        klack(skip ? 0.6 : 1);
+        shadow.remove();
+        showLabel(t('game.bouncer'));
+        const side = Math.random() < 0.5 ? -1 : 1;
+        const p0 = contactPose.tip;
+        const flip = 1.6 + Math.random() * 1.6; // Überschläge (halbe Umdrehungen)
+        await tween(skip ? 220 : 850, (t) => {
+          const tip: Vec3 = {
+            x: p0.x + side * (30 + 40 * t) * t,
+            y: p0.y - 70 * t + 620 * t * t,
+            z: Math.max(0, p0.z + 260 * t - 120 * t * t),
+          };
+          const a = Math.PI * flip * t;
+          const u0 = contactPose.u;
+          const u = vec.norm({ x: u0.x + side * Math.sin(a) * 0.6, y: u0.y * Math.cos(a) + Math.sin(a), z: u0.z * Math.cos(a) });
+          renderDart(dart, { ...contactPose, tip, u });
+          dart.setAttribute('opacity', String(1 - Math.max(0, (t - 0.8) / 0.2)));
+        });
+        dart.remove();
+        if (cancelled) return;
+        await wait(skip ? 40 : 160);
+        floorDrop(skip ? 0.6 : 1);
+        await wait(tm.hold);
+        return;
+      }
+
+      if (kind === 'deflect') {
+        // 3b. Ablenker: Klack am anderen Pfeil, kurz seitlich wegrutschen, dann steckt er daneben
+        klack(skip ? 0.5 : 0.8);
+        const final = res.pose!;
+        const from = contactPose;
+        await tween(skip ? 60 : 110, (t) => {
+          const tip = { x: from.tip.x + (final.tip.x - from.tip.x) * t, y: from.tip.y + (final.tip.y - from.tip.y) * t, z: from.tip.z * (1 - t) };
+          const u = vec.norm(vec.add(vec.mul(from.u, 1 - t), vec.mul(final.u, t)));
+          const pose = { ...final, tip, u };
+          renderDart(dart, pose);
+          renderShadow(shadow, pose);
+        });
+        if (cancelled) return;
+      }
+
+      const final = res.pose!;
+      renderDart(dart, final);
+      renderShadow(shadow, final);
+      shadow.setAttribute('opacity', kind === 'robin' ? '0.2' : '0.3');
+      // 3. Einschlag
+      if (kind === 'robin') {
+        robinTock(skip ? 0.6 : 1);
+        showLabel(t('game.robinHood'));
+      } else {
+        plop(skip ? 0.6 : 1);
+        const ripple = s('circle', { cx: final.tip.x, cy: final.tip.y, r: 3, fill: 'none', stroke: '#fff', 'stroke-width': 1.2, opacity: 0.9 });
+        shadows.append(ripple);
+        void tween(260, (t) => {
+          ripple.setAttribute('r', String(3 + t * 14));
+          ripple.setAttribute('opacity', String(0.9 * (1 - t)));
+          if (t >= 1) ripple.remove();
+        });
+        showLabel(dartLabel(res.dart));
+      }
       await wait(tm.hold);
     },
     async pullOut() {

@@ -4,6 +4,9 @@
 // Gier- und Nickachse (Drehimpuls aus dem Wurf, gebremst durch die Flights, mit Überschwingen) und Drall
 // um die Längsachse. Die Lage im Board ist der Zustand beim Einschlag.
 
+import { MISS, type Dart } from './dart';
+import { segmentAt } from './board';
+
 export type Rand = () => number;
 
 export interface Vec3 { x: number; y: number; z: number }
@@ -129,4 +132,114 @@ export function poseAt(th: Throw3D, t: number): DartPose {
 export function screenAngle(p: DartPose, length = 140): number {
   const a = project(p.tip), b = project(add(p.tip, mul(p.u, length)));
   return (Math.atan2(b.x - a.x, -(b.y - a.y)) * 180) / Math.PI;
+}
+
+// ---------- Kollisionen mit steckenden Pfeilen ----------
+
+/** Geometrie entlang der Achse (mm ab Spitze) und Radien für Darstellung und Kollision. */
+export const DART_GEOM = {
+  tipEnd: 26, barrelEnd: 74, shaftEnd: 108,
+  flightFront: 100, flightMid: 116, flightBack: 140, flightR: 18,
+  barrelR: 3.3, shaftR: 2.1,
+};
+
+export type ContactKind = 'clean' | 'deflect' | 'bounce' | 'robin';
+
+export interface Contact {
+  kind: ContactKind;
+  /** Berührungspunkt im Raum (bei clean: Landepunkt auf der Scheibe). */
+  at: Vec3;
+  /** Neuer Landepunkt auf der Scheibe (deflect) bzw. Landepunkt (clean). */
+  land: { x: number; y: number };
+  /** Getroffener Pfeil (Index in der übergebenen Liste). */
+  other?: number;
+}
+
+/**
+ * Prüft, ob ein Pfeil, der bei (x, y) landen würde, unterwegs einen steckenden Pfeil trifft.
+ * Näherung: der ankommende Pfeil bewegt sich auf den letzten Zentimetern fast senkrecht zur Scheibe.
+ * Getroffen wird das Bauteil mit dem größten Abstand zur Scheibe (das zuerst im Weg ist).
+ */
+export function collide(x: number, y: number, stuck: DartPose[], rand: Rand = Math.random): Contact {
+  const G = DART_GEOM;
+  let best: { d: number; z: number; i: number; part: 'tip' | 'barrel' | 'shaft' | 'flight'; dist: number; p: Vec3 } | null = null;
+  stuck.forEach((pose, i) => {
+    for (let d = 0; d <= G.flightBack; d += 2) {
+      const p = add(pose.tip, mul(pose.u, d));
+      const dist = Math.hypot(x - p.x, y - p.y);
+      const part = d < G.tipEnd ? 'tip' : d < G.barrelEnd ? 'barrel' : d < G.flightFront ? 'shaft' : 'flight';
+      const r = part === 'tip' ? 1.6 : part === 'barrel' ? G.barrelR + 1 : part === 'shaft' ? G.shaftR + 1 : G.flightR * 0.9;
+      if (dist > r) continue;
+      // Flights sind dünne Flächen: nur ein Teil der Fläche ist wirklich im Weg
+      if (part === 'flight' && rand() > 0.12) continue;
+      if (!best || p.z > best.z) best = { d, z: p.z, i, part, dist, p };
+    }
+  });
+  if (!best) return { kind: 'clean', at: { x, y, z: 0 }, land: { x, y } };
+  const b = best as { d: number; z: number; i: number; part: string; dist: number; p: Vec3 };
+  const r = rand();
+  let kind: ContactKind;
+  // Meist wird abgelenkt; echte Bouncer sind selten (am ehesten Spitze auf Barrel/Spitze)
+  if (b.part === 'shaft' && b.dist < 1.0 && r < 0.12) kind = 'robin';
+  else if (b.part === 'flight') kind = r < 0.03 ? 'bounce' : 'deflect';
+  else if (b.part === 'tip') kind = r < 0.2 ? 'bounce' : 'deflect';
+  else kind = r < 0.05 ? 'bounce' : 'deflect';
+  // Ablenkung: vom getroffenen Pfeil weg, einige Millimeter
+  const away = Math.hypot(x - b.p.x, y - b.p.y) > 0.01 ? { x: (x - b.p.x), y: (y - b.p.y) } : { x: rand() - 0.5, y: rand() - 0.5 };
+  const al = Math.hypot(away.x, away.y) || 1;
+  const push = 4 + rand() * 9;
+  const land = kind === 'deflect' ? { x: x + (away.x / al) * push, y: y + (away.y / al) * push } : { x, y };
+  return { kind, at: b.p, land, other: b.i };
+}
+
+// ---------- Wurf auflösen (Spiel und Simulation) ----------
+
+/** Größter Radius, an dem ein Pfeil sichtbar stecken kann (Auffangring der Scheibe). */
+export const DISPLAY_R = 232;
+
+/** Minimal benötigte Felder eines KI-Wurfs (Landepunkt in Board-Koordinaten, y nach oben). */
+export interface ShotLike { dart: Dart; x: number; y: number }
+
+export interface ResolvedThrow {
+  /** 3D-Wurf zum ursprünglichen Landepunkt (für die Animation bis zur Berührung). */
+  th: Throw3D;
+  contact: Contact;
+  /** Gewertetes Ergebnis (Bouncer/Robin Hood = Miss, Ablenker = neues Segment). */
+  dart: Dart;
+  /** Lage des steckenden Pfeils; null bei Bouncer. */
+  pose: DartPose | null;
+  /** Zeitpunkt der Berührung im Flug (1 = Scheibe). */
+  tContact: number;
+}
+
+/**
+ * Löst einen KI-Wurf auf: prüft Kollision mit den bereits steckenden Pfeilen der Aufnahme
+ * und liefert Wertung und Lage. stuck wird nicht verändert.
+ */
+export function resolveThrow(shot: ShotLike, tilt: number, stuck: DartPose[], rand: Rand = Math.random): ResolvedThrow {
+  const land = { x: shot.x, y: -shot.y }; // SVG-Koordinaten
+  const contact = collide(land.x, land.y, stuck, rand);
+  // Weit daneben: im Auffangring (Surround) am Rand stecken lassen statt aus dem Bild zu fliegen
+  const r = Math.hypot(land.x, land.y);
+  const show = r > DISPLAY_R ? { x: (land.x / r) * DISPLAY_R, y: (land.y / r) * DISPLAY_R } : land;
+  if (contact.kind === 'clean') contact.land = show;
+  const th = makeThrow(show, tilt, rand);
+  const end = poseAt(th, 1);
+  const tContact = contact.kind === 'clean' ? 1 : Math.min(1, Math.max(0.5, 1 - contact.at.z / th.start.z));
+  switch (contact.kind) {
+    case 'clean':
+      return { th, contact, dart: shot.dart, pose: end, tContact };
+    case 'deflect':
+      return {
+        th, contact, tContact,
+        dart: segmentAt(contact.land.x, -contact.land.y),
+        pose: { ...end, tip: { x: contact.land.x, y: contact.land.y, z: 0 } },
+      };
+    case 'robin': {
+      const other = stuck[contact.other ?? 0];
+      return { th, contact, tContact, dart: MISS, pose: { ...end, tip: contact.at, u: other.u } };
+    }
+    default:
+      return { th, contact, tContact, dart: MISS, pose: null };
+  }
 }

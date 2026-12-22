@@ -1,6 +1,7 @@
 // KI im Cricket: gleiches Streuungsmodell und gleiche Stufen wie im X01, einfache plausible Strategie
 import { type AILevel, type Dart, T, DB } from './dart';
 import { AI_PROFILES, cricketSigma, drawForm, throwShot, type Rng, type Shot } from './ai';
+import { resolveThrow, type DartPose } from './dartPhysics';
 import { applyCricket, BULL_FIELD, CRICKET_FIELDS, initCricket, isDead, type CricketState, type CricketSettings } from './cricket';
 
 function targetDart(field: number): Dart {
@@ -58,12 +59,16 @@ export function simulateCricketMPR(level: AILevel, legs: number, rng: Rng, sigma
     let guard = 0;
     let visits = -1;
     let form = 1;
+    let stuck: DartPose[] = [];
     while (!s.finished && guard++ < 3000) {
       if (s.turns.length !== visits) {
         visits = s.turns.length;
         form = drawForm(rng);
+        stuck = [];
       }
-      applyCricket(s, { type: 'dart', dart: aiCricketDart(s, level, rng, form, sigmaOverride) });
+      const r = resolveThrow(aiCricketShot(s, level, rng, form, sigmaOverride), AI_PROFILES[level].tilt, stuck, rng);
+      if (r.pose) stuck.push(r.pose);
+      applyCricket(s, { type: 'dart', dart: r.dart });
     }
     for (const t of s.turns) {
       marks += t.meta.marks;

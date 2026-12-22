@@ -1,7 +1,7 @@
 import { h, toast, choose, confirmDialog, fmt } from '../dom';
 import { t } from '../../i18n';
 import { getGame, saveGame, setKV } from '../../storage/db';
-import { type AILevel, type Dart, type GameRecord, type Player, dartLabel, doubleTargetLabel, doubleTargetValue } from '../../core/dart';
+import { type AILevel, type Dart, type GameRecord, type Player, dartLabel, doubleTargetLabel, doubleTargetValue, hitsDoubleTarget } from '../../core/dart';
 import { pushEvent, syncRecord, undoToHuman, type AnyState } from '../../core/engine';
 import { x01LiveStats, x01Suggestion, type X01Event, type X01State } from '../../core/x01';
 import { canCheckout, isValidVisitScore, isOneDartFinish } from '../../core/checkout';
@@ -9,6 +9,7 @@ import { drCurrentTarget, DR_ROUNDS, DR_TARGETS, type DoubleRoundState, type Dou
 import { bobsCurrentTarget, type Bobs27State } from '../../core/bobs27';
 import { CRICKET_FIELDS, cricketMPR, isDead, markSymbol, type CricketEvent, type CricketState } from '../../core/cricket';
 import { aiCricketShot } from '../../core/cricketAI';
+import { resolveThrow, type DartPose } from '../../core/dartPhysics';
 import { AI_PROFILES, aiDoubleShot, aiX01Shot, visitForm, type Shot } from '../../core/ai';
 import { adaptiveKey, adaptiveLevel, adaptiveOf, legWinners } from '../../core/adaptive';
 import { cricketKeypad, keypad, visitPad } from '../components/keypad';
@@ -45,6 +46,9 @@ export async function gameScreen(root: HTMLElement, params: string[]) {
   let aiView: AIBoard | null = null;
   /** Wird bei Undo/Verlassen erhöht: laufende KI-Animation verwirft ihr Ergebnis. */
   let aiRun = 0;
+  /** Steckende Pfeile der laufenden KI-Aufnahme (für Kollisionen). */
+  let stuck: DartPose[] = [];
+  let stuckKey = '';
   const animMode = () => appSettings().aiAnim;
 
   keepAwake(true);
@@ -140,6 +144,8 @@ export async function gameScreen(root: HTMLElement, params: string[]) {
   // ---------- KI ----------
   function stopAIView() {
     aiRun++;
+    stuck = [];
+    stuckKey = '';
     aiView?.cancel();
     aiView = null;
   }
@@ -182,27 +188,38 @@ export async function gameScreen(root: HTMLElement, params: string[]) {
     // Formschwankung: gleicher Faktor für alle Pfeile einer Aufnahme
     const form = visitForm(`${g!.id}:${st.s.turns.length}:${p.id}`);
     let shot: Shot;
-    let ev: unknown;
+    let toEvent: (d: Dart) => unknown;
     if (st.mode === 'x01') {
       shot = aiX01Shot(st.s, lvl, Math.random, form);
-      ev = { type: 'dart', dart: shot.dart } satisfies X01Event;
+      toEvent = (d) => ({ type: 'dart', dart: d }) satisfies X01Event;
     } else if (st.mode === 'doubleRound') {
-      const r = aiDoubleShot(drCurrentTarget(st.s), lvl, (g!.settings as DoubleRoundSettings).sbCounts, Math.random, form);
-      shot = r;
-      ev = { hit: r.hit, dart: r.dart };
+      const target = drCurrentTarget(st.s);
+      const sb = (g!.settings as DoubleRoundSettings).sbCounts;
+      shot = aiDoubleShot(target, lvl, sb, Math.random, form);
+      toEvent = (d) => ({ hit: hitsDoubleTarget(d, target, sb), dart: d });
     } else if (st.mode === 'cricket') {
       shot = aiCricketShot(st.s, lvl, Math.random, form);
-      ev = { type: 'dart', dart: shot.dart } satisfies CricketEvent;
+      toEvent = (d) => ({ type: 'dart', dart: d }) satisfies CricketEvent;
     } else {
-      const r = aiDoubleShot(bobsCurrentTarget(st.s), lvl, false, Math.random, form);
-      shot = r;
-      ev = { type: 'dart', hit: r.hit, dart: r.dart };
+      const target = bobsCurrentTarget(st.s);
+      shot = aiDoubleShot(target, lvl, false, Math.random, form);
+      toEvent = (d) => ({ type: 'dart', hit: hitsDoubleTarget(d, target, false), dart: d });
     }
+    // Kollision mit den steckenden Pfeilen dieser Aufnahme (Ablenker, Bouncer, Robin Hood) – in jedem Animationsmodus
+    const visitKey = `${st.s.turns.length}:${p.id}`;
+    if (stuckKey !== visitKey) {
+      stuck = [];
+      stuckKey = visitKey;
+    }
+    const res = resolveThrow(shot, AI_PROFILES[lvl].tilt, stuck);
+    if (res.pose) stuck.push(res.pose);
     if (aiView) {
-      await aiView.throwDart(shot, AI_PROFILES[lvl].tilt);
+      await aiView.throwDart(shot, res);
       if (run !== aiRun || disposed) return;
+    } else if (res.contact.kind === 'bounce' || res.contact.kind === 'robin') {
+      toast(res.contact.kind === 'bounce' ? t('game.bouncer') : t('game.robinHood'));
     }
-    await apply(ev, { silent: true, ai: true });
+    await apply(toEvent(res.dart), { silent: true, ai: true });
   }
 
   // ---------- X01 Aufnahme-Eingabe ----------

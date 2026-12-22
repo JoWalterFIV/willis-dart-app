@@ -7,6 +7,16 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '0.8.0',
+    date: '22.12.2026',
+    items: [
+      'Bouncer: Trifft ein KI-Pfeil einen steckenden Pfeil, kann er mit „Klack" abprallen, sich überschlagen und auf den Boden fallen (mit Aufprallgeräusch). Zählt 0 Punkte.',
+      'Ablenker: Häufiger wird der Pfeil nur abgelenkt und steckt daneben, eventuell im Nachbarfeld.',
+      'Ganz selten: Robin Hood (Pfeil im Schaft des anderen, 0 Punkte).',
+      'Gilt in allen Animationsstufen; die KI-Stärken sind mit Kollisionen neu kalibriert.',
+    ],
+  },
+  {
     version: '0.7.2',
     date: '22.12.2026',
     items: [
