@@ -7,6 +7,11 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '0.6.4',
+    date: '22.12.2026',
+    items: ['Flug etwas länger (0,42 s) und dadurch flüssiger.'],
+  },
+  {
     version: '0.6.3',
     date: '22.12.2026',
     items: ['Kein Ruck mehr beim Einschlag: Der Pfeil eiert nach dem Abwurf und ist beim Auftreffen weitgehend beruhigt.'],

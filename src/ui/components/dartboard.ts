@@ -119,7 +119,7 @@ export type ThrowSpeed = 'realistic' | 'fast';
 
 /** Zeitplan je Pfeil (ms); dazu kommt die Pause zwischen den Pfeilen im Spiel-Screen. */
 export const THROW_TIMING: Record<ThrowSpeed, { aim: number; flight: number; hold: number }> = {
-  realistic: { aim: 1100, flight: 320, hold: 450 },
+  realistic: { aim: 1000, flight: 420, hold: 450 },
   fast: { aim: 140, flight: 120, hold: 80 },
 };
 
