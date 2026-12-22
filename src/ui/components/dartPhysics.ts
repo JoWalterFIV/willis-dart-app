@@ -41,10 +41,13 @@ export function perspectiveAngle(x: number, y: number): number {
 export function makeWobble(x: number, y: number, tiltMax: number, rand: Rand = Math.random): Wobble {
   const sign = rand() < 0.5 ? -1 : 1;
   return {
-    eq: 0.55 * BASE_ANGLE + 0.45 * perspectiveAngle(x, y) + gauss(rand) * 8,
+    // Ruhelage streut je Wurf (bei unsauberen Werfern stärker) – daraus kommt die Vielfalt im Board
+    eq: 0.55 * BASE_ANGLE + 0.45 * perspectiveAngle(x, y) + gauss(rand) * (7 + tiltMax * 0.45),
+    // kräftiges Eiern direkt nach dem Abwurf, …
     amp: sign * (14 + tiltMax * 1.3) * (0.6 + 0.8 * rand()),
-    omega: 2 * Math.PI * (1.1 + rand() * 0.7), // gut 1–2 Pendelschwünge pro Flug
-    damp: 1.3 + rand() * 0.6,
+    omega: 2 * Math.PI * (0.7 + rand() * 0.4), // knapp ein Pendelschwung pro Flug
+    // … das die Flights bis zum Einschlag weitgehend abbremsen (kein Ruck beim Auftreffen)
+    damp: 2.6 + rand() * 0.6,
     phase: rand() * Math.PI * 2,
     depthEq: 0.84 + rand() * 0.2,
     pitchAmp: (0.08 + tiltMax / 250) * (rand() < 0.5 ? -1 : 1),
@@ -54,6 +57,12 @@ export function makeWobble(x: number, y: number, tiltMax: number, rand: Rand = M
 /** Seitliche Neigung zum Zeitpunkt t (0 = Abwurf, 1 = Einschlag). */
 export function wobbleAngle(w: Wobble, t: number): number {
   return w.eq + w.amp * Math.exp(-w.damp * t) * Math.cos(w.omega * t + w.phase);
+}
+
+/** Winkelgeschwindigkeit (Grad pro normierter Flugzeit) – für Tests: beim Einschlag klein. */
+export function wobbleRate(w: Wobble, t: number): number {
+  const e = Math.exp(-w.damp * t);
+  return w.amp * e * (-w.damp * Math.cos(w.omega * t + w.phase) - w.omega * Math.sin(w.omega * t + w.phase));
 }
 
 /** Verkürzung (Steckneigung) zum Zeitpunkt t, begrenzt auf einen plausiblen Bereich. */
