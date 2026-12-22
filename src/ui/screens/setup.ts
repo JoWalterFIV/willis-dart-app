@@ -1,6 +1,6 @@
-import { h, header, toast } from '../dom';
+import { h, header, toast, choose } from '../dom';
 import { t } from '../../i18n';
-import { listPlayers, listGames, getKV, setKV, getAIPlayer, saveGame, uid } from '../../storage/db';
+import { listPlayers, listGames, getKV, setKV, getAIPlayer, saveGame, uid, getOpenGame, pruneOpenGames } from '../../storage/db';
 import { AI_LEVELS, type AILevel, type GameMode, type GameRecord, type Player } from '../../core/dart';
 import { aiLevelLabel, clampLevel, levelBelowAverage } from '../../core/ai';
 import { adaptiveKey, adaptiveOf, type AdaptiveInfo } from '../../core/adaptive';
@@ -57,9 +57,20 @@ export async function rematch(g: GameRecord) {
 }
 
 /** Startet ein Spiel mit gegebenen Einstellungen und Teilnehmer-IDs. */
+/** Startet ein Spiel. Ist noch ein Spiel offen, wird gefragt: verwerfen, fortsetzen oder abbrechen. */
 export async function startGame(mode: GameMode, settings: object, playerIds: string[]) {
+  const open = await getOpenGame();
+  if (open) {
+    const pick = await choose(t('setup.openGameExists'), [
+      { label: t('setup.openGameDiscard'), value: 'new' as const, cls: 'danger' },
+      { label: t('home.continue'), value: 'continue' as const, cls: 'primary' },
+    ]);
+    if (pick === null) return;
+    if (pick === 'continue') return go(`game/${open.id}`);
+  }
   const g = newRecord(uid(), mode, settings, playerIds);
   await saveGame(g);
+  await pruneOpenGames(g.id); // höchstens ein offenes Spiel
   go(`game/${g.id}`);
 }
 

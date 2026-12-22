@@ -85,3 +85,24 @@ describe('Einstellungen aus älteren Versionen', () => {
     expect(normalizeSettings(undefined).plopSound).toBe(true);
   });
 });
+
+describe('Offene Spiele', () => {
+  it('es bleibt höchstens ein offenes Spiel (das neueste bzw. das gewünschte), beendete bleiben erhalten', async () => {
+    const { pruneOpenGames, listGames, getOpenGame, saveGame: save, clearAll: clear } = await import('../src/storage/db');
+    await clear();
+    const mk = (id: string, startedAt: number, finished = false) => ({
+      id, mode: 'x01' as const, settings: {}, playerIds: ['p'], events: [], turns: [], startedAt, result: {},
+      ...(finished ? { finishedAt: startedAt + 1 } : {}),
+    });
+    await save(mk('alt1', 1));
+    await save(mk('alt2', 2));
+    await save(mk('fertig', 3, true));
+    await save(mk('neu', 4));
+    expect(await pruneOpenGames()).toBe(2);
+    expect((await listGames()).map((g) => g.id).sort()).toEqual(['fertig', 'neu']);
+    expect((await getOpenGame())!.id).toBe('neu');
+    await save(mk('noch1', 5));
+    expect(await pruneOpenGames('neu')).toBe(1);
+    expect((await getOpenGame())!.id).toBe('neu');
+  });
+});

@@ -7,6 +7,14 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '0.8.3',
+    date: '22.12.2026',
+    items: [
+      'Es gibt nur noch ein offenes Spiel: Beim Start eines neuen Spiels wird gefragt, ob das offene verworfen oder fortgesetzt werden soll.',
+      'Liegengebliebene ältere offene Spiele werden beim Start der App aufgeräumt.',
+    ],
+  },
+  {
     version: '0.8.2',
     date: '22.12.2026',
     items: ['Schrappen kürzer und knackiger („tschck" statt „tsch").'],

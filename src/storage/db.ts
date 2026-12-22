@@ -155,6 +155,20 @@ export async function getOpenGame(): Promise<GameRecord | undefined> {
   return all.filter((g) => !g.finishedAt).sort((a, b) => b.startedAt - a.startedAt)[0];
 }
 
+/**
+ * Es gibt höchstens ein offenes Spiel: löscht alle nicht beendeten Spiele außer keepId
+ * (ohne keepId bleibt das neueste). Nicht beendete Spiele zählen in keiner Statistik.
+ * Liefert die Anzahl gelöschter Spiele.
+ */
+export async function pruneOpenGames(keepId?: string): Promise<number> {
+  const open = (await listGames()).filter((g) => !g.finishedAt).sort((a, b) => b.startedAt - a.startedAt);
+  const keep = keepId ?? open[0]?.id;
+  const drop = open.filter((g) => g.id !== keep);
+  const d = await db();
+  for (const g of drop) await d.delete('games', g.id);
+  return drop.length;
+}
+
 // ---------- Einstellungen ----------
 export async function getSettings(): Promise<AppSettings> {
   const s = (await (await db()).get('kv', 'settings')) as (Partial<AppSettings> & Record<string, unknown>) | undefined;

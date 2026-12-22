@@ -69,6 +69,8 @@ export const de = {
   'setup.needPlayer': 'Bitte mindestens einen menschlichen Spieler wählen.',
   'setup.tooMany': 'Maximal 4 Teilnehmer.',
   'setup.newPlayer': '+ Neuer Spieler',
+  'setup.openGameExists': 'Es ist noch ein Spiel offen. Verwerfen und neues Spiel starten?',
+  'setup.openGameDiscard': 'Verwerfen & neu starten',
   'setup.variant': 'Variante',
   'setup.variant.standard': 'Standard',
   'setup.variant.cutthroat': 'Cut-Throat',
