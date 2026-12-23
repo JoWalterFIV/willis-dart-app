@@ -248,7 +248,7 @@ h2 { font-size: 1.05rem; margin: 18px 0 8px; color: var(--fg2); text-transform: 
 
 .hitmiss { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 /* zählt beim Aufsetzen: ein rutschender Finger darf nicht scrollen */
-.hitmiss .btn, .quick .btn { touch-action: none; }
+.hitmiss .btn, .quick .btn, .keypad .btn, .visitpad .btn, .btn.undo { touch-action: none; }
 .hitmiss .btn { min-height: 110px; font-size: 1.6rem; }
 .quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .quick .btn { min-height: 96px; font-size: 2.2rem; flex-direction: column; gap: 0; }

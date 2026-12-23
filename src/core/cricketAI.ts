@@ -8,37 +8,45 @@ function targetDart(field: number): Dart {
   return field === BULL_FIELD ? DB : T(field);
 }
 
-/** Wahl des Zielfelds (ohne Zufall): Punkte holen wenn hinten, sonst verteidigen bzw. höchstes offenes Feld. */
-export function chooseCricketField(s: CricketState): number {
+/** Lebende Felder aus Sicht des Spielers am Zug: selbst noch offen bzw. zum Punkten geeignet. */
+function cricketOptions(s: CricketState) {
   const me = s.players[s.current];
   const opps = s.players.filter((_, i) => i !== s.current);
   const variant = s.settings.variant;
   const live = CRICKET_FIELDS.filter((f) => !isDead(s, f));
   const myOpen = live.filter((f) => me.marks[f] < 3);
-  // Felder, die ich zu habe und mindestens ein Gegner offen
-  const scoring = live.filter((f) => me.marks[f] >= 3 && opps.some((q) => q.marks[f] < 3));
+  // Felder, die ich zu habe und mindestens ein Gegner offen (ohne Punkte: nutzlos)
+  const scoring = variant === 'noscore' ? [] : live.filter((f) => me.marks[f] >= 3);
+  const behind = variant === 'cutthroat'
+    ? opps.some((q) => me.points > q.points) // Cut-Throat: viele Punkte = schlecht
+    : variant === 'standard' && opps.some((q) => q.points > me.points);
+  return { opps, variant, myOpen, scoring, behind };
+}
 
-  if (variant !== 'noscore' && opps.length > 0) {
-    const behind = variant === 'cutthroat'
-      ? opps.some((q) => me.points > q.points) // Cut-Throat: viele Punkte = schlecht
-      : opps.some((q) => q.points > me.points);
-    // 1. Hinten und ein Feld zu, das ein Gegner offen hat → dort punkten
-    if ((behind || myOpen.length === 0) && scoring.length > 0) return scoring[0];
-    // 3. Verteidigung: Felder bevorzugen, die ein Gegner schon geschlossen hat
+/** Wahl des Zielfelds (ohne Zufall): Punkte holen wenn hinten, sonst verteidigen bzw. höchstes offenes Feld. */
+export function chooseCricketField(s: CricketState): number {
+  const { opps, variant, myOpen, scoring, behind } = cricketOptions(s);
+  // 1. Hinten und ein Feld zu, das ein Gegner offen hat → dort punkten
+  if ((behind || myOpen.length === 0) && scoring.length > 0) return scoring[0];
+  // 2. Verteidigung: Felder bevorzugen, die ein Gegner schon geschlossen hat
+  if (variant !== 'noscore') {
     const defend = myOpen.filter((f) => opps.some((q) => q.marks[f] >= 3));
     if (defend.length > 0) return defend[0];
   }
-  // 2. Höchstes offenes eigenes Feld (CRICKET_FIELDS ist absteigend sortiert, Bull zuletzt)
-  if (myOpen.length > 0) return myOpen[0];
-  return scoring[0] ?? 20;
+  // 3. Höchstes offenes eigenes Feld (CRICKET_FIELDS ist absteigend sortiert, Bull zuletzt)
+  return myOpen[0] ?? 20;
 }
 
-/** Zielwahl je Stufe: schwache Stufen folgen der Strategie nicht immer. */
+/**
+ * Zielwahl je Stufe: Je schwächer, desto öfter nicht das beste Feld, aber immer eines,
+ * das ihnen noch etwas bringt (eigenes offenes Feld; zum Punkten nur, wenn sie hinten liegen).
+ */
 export function chooseCricketTarget(s: CricketState, level: AILevel, rng: Rng): Dart {
   const prof = AI_PROFILES[level];
-  if (prof.randomField > 0 && rng() < prof.randomField) {
-    const f = CRICKET_FIELDS[Math.floor(rng() * CRICKET_FIELDS.length)];
-    return targetDart(f);
+  if (rng() < prof.mistakes) {
+    const { myOpen, scoring, behind } = cricketOptions(s);
+    const useful = behind ? [...myOpen, ...scoring] : myOpen;
+    if (useful.length > 0) return targetDart(useful[Math.floor(rng() * useful.length)]);
   }
   return targetDart(chooseCricketField(s));
 }

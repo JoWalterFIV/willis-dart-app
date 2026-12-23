@@ -1,4 +1,4 @@
-// Wurf-Taste, die schon beim Aufsetzen des Fingers zählt – im selben Moment wie Klick und Vibration.
+// Spieltasten (Würfe, Modifier, Ziffern, Undo), die schon beim Aufsetzen des Fingers zählen – im selben Moment wie Klick und Vibration.
 // Ein `click` käme erst nach dem Loslassen und entfällt ganz, wenn der Finger dabei etwas rutscht:
 // Dann wäre der Wurf mit Haptik quittiert, aber nie gezählt.
 import { h } from '../dom';
@@ -19,16 +19,24 @@ function install() {
   }, { capture: true });
 }
 
-export function throwButton(attrs: Record<string, unknown> & { class: string }, onThrow: () => void, ...children: (Node | string)[]): HTMLButtonElement {
+type Attrs = Record<string, unknown> & { class: string };
+
+/** Taste ohne Wurf-Haptik (Modifier, Ziffern, Undo). */
+export function pressButton(attrs: Attrs, onPress: () => void, ...children: (Node | string)[]): HTMLButtonElement {
   install();
   return h('button', {
     ...attrs,
-    'data-haptic': 'throw',
+    'data-press': '', // schon gezählt: slipTap lässt sie in Ruhe
     onpointerdown: (e: PointerEvent) => {
       if (attrs.disabled || (e.pointerType === 'mouse' && e.button !== 0)) return;
       swallowClick = true;
-      onThrow();
+      onPress();
     },
-    onclick: () => onThrow(), // nur noch Tastatur, Vorlesehilfe oder Skript
+    onclick: () => onPress(), // nur noch Tastatur, Vorlesehilfe oder Skript
   }, ...children);
+}
+
+/** Taste für eine Wurfeingabe. */
+export function throwButton(attrs: Attrs, onThrow: () => void, ...children: (Node | string)[]): HTMLButtonElement {
+  return pressButton({ ...attrs, 'data-haptic': 'throw' }, onThrow, ...children);
 }

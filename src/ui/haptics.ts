@@ -434,7 +434,7 @@ export function flashElement(el: Element) {
 }
 
 // ---------- Zentraler Listener ----------
-const TAPPABLE = 'button, [role=button], [role=checkbox], [role=radio], [role=tab], a.btn, label.switch, select';
+export const TAPPABLE = 'button, [role=button], [role=checkbox], [role=radio], [role=tab], a.btn, label.switch, select';
 
 function tappable(target: EventTarget | null): HTMLElement | null {
   if (!(target instanceof Element)) return null;

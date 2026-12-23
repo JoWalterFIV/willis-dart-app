@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { applyCricket, initCricket, replayCricket, cricketHit, isDead, markSymbol, cricketMPR, type CricketEvent, type CricketSettings } from '../src/core/cricket';
 import { newRecord, pushEvent, undo, computeState } from '../src/core/engine';
-import { S, D, T, SB, DB, MISS, type Dart } from '../src/core/dart';
-import { chooseCricketField, simulateCricketMPR } from '../src/core/cricketAI';
-import { seededRng } from '../src/core/ai';
+import { S, D, T, SB, DB, MISS, dartValue, type Dart } from '../src/core/dart';
+import { chooseCricketField, chooseCricketTarget, simulateCricketMPR } from '../src/core/cricketAI';
+import { AI_PROFILES, chooseX01TargetForLevel, chooseBeginnerTarget, x01MistakeTargets, seededRng } from '../src/core/ai';
+import { checkoutRoute } from '../src/core/checkout';
 import { cricketStats } from '../src/core/stats';
 import { AI_LEVELS } from '../src/core/dart';
 
@@ -212,6 +213,75 @@ describe('Cricket-KI', () => {
     // A hat 20 zu, B hat 20 offen und liegt vorne → A punktet auf 20
     s = replayCricket(std, ['a', 'b'], [...visit(T(20)), ...visit(T(19), T(19))]); // B: 19 zu + 57
     expect(chooseCricketField(s)).toBe(20);
+  });
+
+  it('nur noch Bull offen: jede Stufe zielt immer aufs Bull', () => {
+    // A (Mensch) hat alles zu, B (KI) alles bis auf 1 Mark im Bull; B ist am Zug
+    const closed = { 20: 3, 19: 3, 18: 3, 17: 3, 16: 3, 15: 3 };
+    for (const variant of ['standard', 'cutthroat', 'noscore'] as const) {
+      const s = initCricket({ ...std, variant, startingPlayer: 1 }, ['a', 'b']);
+      s.players[0].marks = { ...closed, 25: 3 };
+      s.players[1].marks = { ...closed, 25: 1 };
+      s.players[variant === 'cutthroat' ? 1 : 0].points = 25; // B liegt hinten
+      for (const level of AI_LEVELS) {
+        const rng = seededRng(level);
+        for (let i = 0; i < 200; i++) expect(chooseCricketTarget(s, level, rng)).toEqual(DB);
+      }
+    }
+  });
+
+  it('schwache Stufen zielen nie auf Felder, die nichts bringen', () => {
+    // A: 20 und 19 zu, B: 20 zu → 20 tot, 19 nur zum Punkten
+    const s = replayCricket(std, ['a', 'b'], [...visit(T(20), T(19)), ...visit(T(20))]);
+    const targets = () => {
+      const rng = seededRng(7);
+      return new Set(Array.from({ length: 500 }, () => chooseCricketTarget(s, 1, rng).number));
+    };
+    expect(targets().has(20)).toBe(false);
+    expect(targets().has(19)).toBe(false); // nicht hinten → erst schließen
+    expect(targets().size).toBe(5); // 18, 17, 16, 15, Bull
+    s.players[1].points = 100;
+    expect(targets().has(20)).toBe(false);
+    expect(targets().has(19)).toBe(true); // hinten → punkten sinnvoll
+  });
+
+  it('X01 Single-Out: Kneipen-Logik zielt nie auf ein Feld, das überwirft', () => {
+    for (const scoring of ['S20', 'T20'] as const)
+      for (let rem = 1; rem <= 180; rem++) expect(dartValue(chooseBeginnerTarget(rem, 'single', scoring))).toBeLessThanOrEqual(rem);
+  });
+
+  it('X01: keine Stufe zielt auf ein Feld, das überwirft', () => {
+    for (const level of AI_LEVELS) for (const mode of ['double', 'master', 'single'] as const) for (const darts of [1, 2, 3])
+      for (let rem = mode === 'single' ? 1 : 2; rem <= 501; rem++) {
+        const d = chooseX01TargetForLevel(rem, darts, mode, true, level);
+        const left = rem - dartValue(d);
+        const ok = left === 0 ? mode === 'single' || d.ring === 'D' || d.ring === 'DB' || (mode === 'master' && d.ring === 'T') : left >= (mode === 'single' ? 1 : 2);
+        expect(ok, `Stufe ${level} ${mode} Rest ${rem}: ${d.ring}${d.number ?? ''}`).toBe(true);
+      }
+    expect(chooseX01TargetForLevel(61, 3, 'double', true, 3)).toEqual(S(20));
+    expect(chooseX01TargetForLevel(80, 3, 'double', true, 3)).toEqual(T(20));
+  });
+
+  it('Strategiefehler nehmen von Stufe zu Stufe ab, auch Profis machen welche', () => {
+    const m = AI_LEVELS.map((l) => AI_PROFILES[l].mistakes);
+    for (let i = 1; i < m.length; i++) expect(m[i]).toBeLessThan(m[i - 1]);
+    expect(m[9]).toBeGreaterThan(0);
+  });
+
+  it('X01-Rechenfehler: nie überworfen, Rest immer checkbar, nie bei direktem Checkout', () => {
+    for (const mode of ['double', 'master', 'single'] as const)
+      for (const darts of [1, 2, 3])
+        for (let rem = 2; rem <= 180; rem++) {
+          const alt = x01MistakeTargets(rem, darts, mode);
+          if (rem > 170 || checkoutRoute(rem, 1, mode)) expect(alt).toEqual([]);
+          for (const d of alt) {
+            expect(checkoutRoute(rem - dartValue(d), 3, mode), `${mode} ${rem}`).toBeTruthy();
+            // nichts „Doofes": keine kleinen Felder bei hohem Rest, keine Triples bei kleinem
+            if (rem > 60) expect(d.ring === 'T' && d.number! >= 10).toBe(true);
+            else expect(d.ring).not.toBe('T');
+          }
+        }
+    expect(x01MistakeTargets(100, 3, 'double').length).toBeGreaterThan(0);
   });
 
   it('MPR steigt mit der Stufe (Simulation, fester Seed)', () => {

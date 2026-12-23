@@ -7,6 +7,16 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.1.3',
+    date: '23.12.2026',
+    items: [
+      'Kein verschluckter Tipp mehr, wenn der Finger etwas rutscht: X01-, Cricket- und Aufnahme-Tasten zählen schon beim Aufsetzen, alle anderen Knöpfe verzeihen leichtes Ziehen.',
+      'Cricket: Die KI zielt auf keiner Stufe mehr auf Felder, die ihr nichts bringen. Manchmal wählt sie ein ungünstigeres, aber immer sinnvolles Feld – von Stufe zu Stufe seltener.',
+      'X01: Ab Stufe 4 verrechnet sich die KI im Finish gelegentlich, Profis nur ganz selten. Stärken neu kalibriert.',
+      'X01: Stufe 3 zielt bei kleinem Rest (unter 80, bei Single-Out unter 60) auf die dicke 20 statt auf die Triple-20.',
+    ],
+  },
+  {
     version: '1.1.2',
     date: '23.12.2026',
     items: [

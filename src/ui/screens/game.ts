@@ -16,7 +16,7 @@ import { cricketKeypad, keypad, visitPad } from '../components/keypad';
 import { aiBoard, type AIBoard } from '../components/dartboard';
 import { appSettings, playerMap, playerName } from '../app';
 import { feedbackEvent, type HapticKind } from '../haptics';
-import { throwButton } from '../components/throwButton';
+import { pressButton, throwButton } from '../components/throwButton';
 import { keepAwake } from '../wakelock';
 import { go } from '../router';
 
@@ -313,7 +313,7 @@ export async function gameScreen(root: HTMLElement, params: string[]) {
           class: 'btn ghost menu', 'aria-label': t('game.menu'),
           onclick: async () => { if (await confirmDialog(t('game.leaveConfirm'), t('game.menu'))) go('home'); },
         }, '☰'),
-        h('button', { class: 'btn undo', disabled: g!.events.length === 0, onclick: () => void undoAction() }, `↶ ${t('undo')}`),
+        pressButton({ class: 'btn undo', disabled: g!.events.length === 0 }, () => void undoAction(), `↶ ${t('undo')}`),
       ),
       withModes ? h('div', { class: 'toolbar modes', role: 'group', 'aria-label': t('settings.input') },
         modeBtn('keypad', t('game.input.keypad')), withVisit ? modeBtn('visit', t('game.input.visit')) : null) : null,
@@ -586,7 +586,7 @@ export async function gameScreen(root: HTMLElement, params: string[]) {
       aiLayer = h('div', { class: 'ai-layer', role: 'dialog', 'aria-label': t('game.aiThinking') },
         aiInfo,
         h('div', { class: 'ai-layer-board' }),
-        h('button', { class: 'btn undo ai-layer-undo', onclick: () => void undoAction() }, `↶ ${t('undo')}`),
+        pressButton({ class: 'btn undo ai-layer-undo' }, () => void undoAction(), `↶ ${t('undo')}`),
       );
       document.body.appendChild(aiLayer);
     }
