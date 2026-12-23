@@ -247,6 +247,8 @@ h2 { font-size: 1.05rem; margin: 18px 0 8px; color: var(--fg2); text-transform: 
 .visitpad .btn { min-height: 56px; font-size: 1.5rem; }
 
 .hitmiss { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+/* zählt beim Aufsetzen: ein rutschender Finger darf nicht scrollen */
+.hitmiss .btn, .quick .btn { touch-action: none; }
 .hitmiss .btn { min-height: 110px; font-size: 1.6rem; }
 .quick { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .quick .btn { min-height: 96px; font-size: 2.2rem; flex-direction: column; gap: 0; }
@@ -269,6 +271,13 @@ h2 { font-size: 1.05rem; margin: 18px 0 8px; color: var(--fg2); text-transform: 
 .ai-layer { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; gap: 6px; background: var(--bg);
   padding: max(8px, env(safe-area-inset-top)) 8px max(10px, env(safe-area-inset-bottom)); }
 .ai-layer-info { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.ai-layer-humans { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 6px; width: 100%; margin-bottom: 4px; }
+.ai-layer-human { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 0 8px; min-width: 0; max-width: 100%; padding: 4px 12px; border-radius: 12px; background: var(--bg2); border: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.ai-layer-human .who { font-weight: 700; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ai-layer-human b { font-size: 1.9rem; line-height: 1.1; }
+.ai-layer-human .detail { color: var(--fg2); font-size: 0.9rem; font-weight: 600; }
+.ai-layer-humans.n2 .ai-layer-human, .ai-layer-humans.n3 .ai-layer-human { padding: 2px 8px; font-size: 0.85rem; }
+.ai-layer-humans.n2 b, .ai-layer-humans.n3 b { font-size: 1.3rem; }
 .ai-layer-name { font-weight: 700; font-size: 1.05rem; }
 .ai-layer-info .visit { margin: 2px 0 0; }
 .ai-layer-board { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; }

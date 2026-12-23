@@ -458,6 +458,8 @@ export function installHaptics() {
   if (installed) return;
   installed = true;
   platform = detectPlatform(typeof navigator === 'undefined' ? undefined : navigator);
+  /** Beim Aufsetzen getroffene Tastenart je Finger (die Taste kann beim Loslassen schon ersetzt sein). */
+  const downKind = new Map<number, HapticKind>();
   const onDown = (e: PointerEvent) => {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     const el = tappable(e.target);
@@ -465,13 +467,15 @@ export function installHaptics() {
     flashElement(el);
     unlockAudio();
     clickTone();
-    if (!(platform === 'ios' && cfg.iosHapticOn === 'up')) haptic(kindOf(el));
+    if (platform === 'ios' && cfg.iosHapticOn === 'up') downKind.set(e.pointerId, kindOf(el));
+    else haptic(kindOf(el));
   };
   const onUp = (e: PointerEvent) => {
-    if (platform !== 'ios' || cfg.iosHapticOn !== 'up') return;
-    const el = tappable(e.target);
-    if (el) haptic(kindOf(el));
+    const kind = downKind.get(e.pointerId);
+    downKind.delete(e.pointerId);
+    if (kind) haptic(kind);
   };
   document.addEventListener('pointerdown', onDown, { capture: true, passive: true });
   document.addEventListener('pointerup', onUp, { capture: true, passive: true });
+  document.addEventListener('pointercancel', (e) => downKind.delete(e.pointerId), { capture: true, passive: true });
 }

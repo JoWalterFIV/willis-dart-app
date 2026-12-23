@@ -1,0 +1,34 @@
+// Wurf-Taste, die schon beim Aufsetzen des Fingers zählt – im selben Moment wie Klick und Vibration.
+// Ein `click` käme erst nach dem Loslassen und entfällt ganz, wenn der Finger dabei etwas rutscht:
+// Dann wäre der Wurf mit Haptik quittiert, aber nie gezählt.
+import { h } from '../dom';
+
+let swallowClick = false;
+let installed = false;
+
+/** Den `click` nach einem schon gezählten Tipp verwerfen: Er könnte sonst eine inzwischen dort liegende Taste treffen. */
+function install() {
+  if (installed) return;
+  installed = true;
+  // Läuft vor dem pointerdown der Taste: jede neue Berührung beginnt ohne Sperre
+  document.addEventListener('pointerdown', () => { swallowClick = false; }, { capture: true, passive: true });
+  document.addEventListener('click', (e) => {
+    if (!swallowClick || e.detail === 0) return; // detail 0 = Tastatur, Vorlesehilfe oder Skript
+    e.stopPropagation();
+    e.preventDefault();
+  }, { capture: true });
+}
+
+export function throwButton(attrs: Record<string, unknown> & { class: string }, onThrow: () => void, ...children: (Node | string)[]): HTMLButtonElement {
+  install();
+  return h('button', {
+    ...attrs,
+    'data-haptic': 'throw',
+    onpointerdown: (e: PointerEvent) => {
+      if (attrs.disabled || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      swallowClick = true;
+      onThrow();
+    },
+    onclick: () => onThrow(), // nur noch Tastatur, Vorlesehilfe oder Skript
+  }, ...children);
+}

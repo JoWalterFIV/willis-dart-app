@@ -7,6 +7,15 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.1.2',
+    date: '23.12.2026',
+    items: [
+      'Während die KI wirft, steht oben jetzt auch der eigene Stand.',
+      'Double-Round und Bob\'s 27: Würfe zählen schon beim Aufsetzen des Fingers. Bisher ging ein Tipp trotz Klick und Vibration verloren, wenn der Finger dabei etwas rutschte.',
+      'X01: Nach der Eingabe per „Aufnahme" ist wieder jeder KI-Pfeil zu sehen (der erste fehlte).',
+    ],
+  },
+  {
     version: '1.1.1',
     date: '22.12.2026',
     items: ['Natürlichere Beleuchtung: Lichtfleck oben links, Abdunklung nach unten rechts, LED-Ring ungleichmäßig hell.'],

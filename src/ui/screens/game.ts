@@ -16,6 +16,7 @@ import { cricketKeypad, keypad, visitPad } from '../components/keypad';
 import { aiBoard, type AIBoard } from '../components/dartboard';
 import { appSettings, playerMap, playerName } from '../app';
 import { feedbackEvent, type HapticKind } from '../haptics';
+import { throwButton } from '../components/throwButton';
 import { keepAwake } from '../wakelock';
 import { go } from '../router';
 
@@ -91,6 +92,8 @@ export async function gameScreen(root: HTMLElement, params: string[]) {
 
   // ---------- Ereignisse ----------
   async function apply(ev: unknown, opts: { silent?: boolean; ai?: boolean } = {}) {
+    // Kein menschlicher Wurf, während die KI dran ist oder das Spiel vorbei ist
+    if (!opts.ai && (busy || st.s.finished || isAI(curId()))) return;
     const before = st;
     try {
       st = pushEvent(g!, ev);
@@ -242,6 +245,7 @@ export async function gameScreen(root: HTMLElement, params: string[]) {
     const rem = s.players[s.current].remaining;
     const newRem = rem - score;
     busy = true;
+    let applied = false; // ab apply() gehört busy dem weiteren Spielablauf (KI-Zug)
     try {
       if (newRem === 0 && s.players[s.current].isIn !== false) {
         const options = [1, 2, 3].filter((k) => canCheckout(score, k, mode));
@@ -270,6 +274,7 @@ export async function gameScreen(root: HTMLElement, params: string[]) {
           }
         }
         busy = false;
+        applied = true;
         await apply({ type: 'visit', score, darts, lastDouble, doubleAttempts: attempts } satisfies X01Event);
         return;
       }
@@ -282,10 +287,13 @@ export async function gameScreen(root: HTMLElement, params: string[]) {
         attempts = a;
       }
       busy = false;
+      applied = true;
       await apply({ type: 'visit', score, doubleAttempts: attempts } satisfies X01Event);
     } finally {
-      busy = false;
-      if (!disposed && !st.s.finished) render();
+      if (!applied) {
+        busy = false;
+        if (!disposed) render();
+      }
     }
   }
 
@@ -412,8 +420,8 @@ export async function gameScreen(root: HTMLElement, params: string[]) {
     inputArea.replaceChildren(
       toolbar(false),
       h('div', { class: 'hitmiss' },
-        h('button', { class: 'btn danger', 'data-haptic': 'throw', disabled: busy, onclick: () => void apply({ hit: false }) }, `✗ ${t('game.missed')}`),
-        h('button', { class: 'btn good', 'data-haptic': 'throw', disabled: busy, onclick: () => void apply({ hit: true }) }, `✓ ${t('game.hit')}`),
+        throwButton({ class: 'btn danger', disabled: busy }, () => void apply({ hit: false }), `✗ ${t('game.missed')}`),
+        throwButton({ class: 'btn good', disabled: busy }, () => void apply({ hit: true }), `✓ ${t('game.hit')}`),
       ),
     );
   }
@@ -449,12 +457,12 @@ export async function gameScreen(root: HTMLElement, params: string[]) {
     );
     const input = perDart
       ? h('div', { class: 'hitmiss' },
-          h('button', { class: 'btn danger', 'data-haptic': 'throw', disabled: busy, onclick: () => void apply({ type: 'dart', hit: false }) }, `✗ ${t('game.missed')}`),
-          h('button', { class: 'btn good', 'data-haptic': 'throw', disabled: busy, onclick: () => void apply({ type: 'dart', hit: true }) }, `✓ ${t('game.hit')}`),
+          throwButton({ class: 'btn danger', disabled: busy }, () => void apply({ type: 'dart', hit: false }), `✗ ${t('game.missed')}`),
+          throwButton({ class: 'btn good', disabled: busy }, () => void apply({ type: 'dart', hit: true }), `✓ ${t('game.hit')}`),
         )
       : h('div', { class: 'quick' },
           [0, 1, 2, 3].map((k) =>
-            h('button', { class: `btn ${k === 0 ? 'danger' : 'good'}`, 'data-haptic': 'throw', disabled: busy, 'aria-label': `${k} ${t('game.hits')}`, onclick: () => void apply({ type: 'turn', hits: k }) },
+            throwButton({ class: `btn ${k === 0 ? 'danger' : 'good'}`, disabled: busy, 'aria-label': `${k} ${t('game.hits')}` }, () => void apply({ type: 'turn', hits: k }),
               String(k), h('small', null, k === 0 ? `−${val}` : `+${k * val}`)),
           ),
         );
@@ -539,9 +547,36 @@ export async function gameScreen(root: HTMLElement, params: string[]) {
     }
     if (finished) darts = finished.darts;
     return [
+      humanStandings(),
       h('div', { class: 'ai-layer-name' }, name, status ? h('b', null, ` · ${status}`) : null),
       h('div', { class: 'visit' }, [0, 1, 2].map((i) => h('span', { class: `chip ${darts[i] ? '' : 'empty'}` }, darts[i] ? dartLabel(darts[i]) : '·'))),
     ];
+  }
+
+  /** Stand der menschlichen Spieler (steht über der Scheibe, solange die KI wirft). */
+  function humanStandings(): HTMLElement {
+    const card = (id: string, score: string, detail: string) =>
+      h('div', { class: 'ai-layer-human' }, h('span', { class: 'who' }, playerName(pl(id))), h('b', null, score), detail ? h('span', { class: 'detail' }, detail) : null);
+    let cards: HTMLElement[];
+    if (st.mode === 'x01') {
+      const s = st.s;
+      cards = s.players.filter((p) => !isAI(p.id)).map((p) => {
+        const lt = [...s.turns].reverse().find((x) => x.playerId === p.id && x.meta.leg === s.legIndex);
+        return card(p.id, String(p.remaining), lt ? (lt.meta.bust ? t('game.bust') : `(−${lt.meta.scored})`) : '');
+      });
+    } else if (st.mode === 'cricket') {
+      const s = st.s;
+      cards = s.players.filter((p) => !isAI(p.id)).map((p) => card(
+        p.id,
+        s.settings.variant === 'noscore' ? '' : String(p.points),
+        CRICKET_FIELDS.filter((f) => p.marks[f] > 0).map((f) => `${f === 25 ? 'Bull' : f} ${markSymbol(p.marks[f])}`).join(' · '),
+      ));
+    } else if (st.mode === 'doubleRound') {
+      cards = st.s.players.filter((p) => !isAI(p.id)).map((p) => card(p.id, `${p.score}/${p.hits.length}`, t('game.hits')));
+    } else {
+      cards = st.s.players.filter((p) => !isAI(p.id)).map((p) => card(p.id, String(p.score), p.eliminated ? t('game.eliminated') : ''));
+    }
+    return h('div', { class: `ai-layer-humans n${cards.length}` }, cards);
   }
 
   function showAILayer() {
