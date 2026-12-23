@@ -67,7 +67,7 @@ const SECTIONS: Section[] = [
     body: [
       [
         '10 Stufen von „Anfänger" (Ø ~15, ca. 100 Pfeile pro 501-Leg) bis „Profi" (Ø ~100). Die Stufen sind per Simulation auf den angegebenen 3-Dart-Average kalibriert.',
-        'Die KI wirft physikalisch: Sie zielt auf echte Board-Koordinaten und streut normalverteilt, mit Formschwankung pro Aufnahme. Stufe 1–3 spielen wie in der Kneipe (auf die 20, ab ca. 60 Rest auf einen geraden Rest, kein Bull-Finish), ab Stufe 4 mit Profi-Checkoutwegen, bei denen sie sich gelegentlich verrechnet – je höher die Stufe, desto seltener.',
+        'Die KI wirft physikalisch: Sie zielt auf echte Board-Koordinaten und streut normalverteilt, mit Formschwankung pro Aufnahme. Stufe 1–3 spielen wie in der Kneipe (auf die 20, ab ca. 60 Rest auf einen geraden Rest, kein Bull-Finish), ab Stufe 4 mit Profi-Checkoutwegen (Stufe 4–6 erst ab 100 Rest, darüber immer auf die Triple-20), bei denen sie sich gelegentlich verrechnet – je höher die Stufe, desto seltener.',
         'Steckende Pfeile können im Weg sein: meist Ablenker, selten Bouncer (0 Punkte). Treffer auf Ziffern, Board-Rand oder einen Draht können abprallen und zählen dann ebenfalls 0 – wie am echten Board.',
         'Mitwachsend (nur mit genau einem menschlichen Spieler): nach jedem gewonnenen Leg +1 Stufe, nach jedem verlorenen −1. Die Stufe wird pro Spieler gespeichert.',
         '„Wie ich" (ab 10 eigenen X01-Legs): schlägt die Stufe knapp unter dem eigenen Average vor.',

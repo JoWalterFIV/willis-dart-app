@@ -25,6 +25,28 @@ describe('KI-Zielwahl', () => {
     expect(dartLabel(chooseX01TargetForLevel(50, 1, 'double', true, 8))).toBe('Bull');
   });
 
+  it('Stufe 4–6 scoren über 100 Rest immer auf die T20, erst darunter wird gestellt', () => {
+    const always = () => 0; // erzwingt den Rechenfehler, wo einer möglich ist
+    for (const lvl of [4, 5, 6] as AILevel[]) {
+      for (const mode of ['double', 'single', 'master'] as const) {
+        for (let rem = 101; rem <= 180; rem++) {
+          for (const left of [1, 2, 3]) {
+            expect(dartLabel(chooseX01TargetForLevel(rem, left, mode, true, lvl, always))).toBe('T20');
+          }
+        }
+      }
+      for (let rem = 2; rem <= 100; rem++) {
+        for (const left of [1, 2, 3]) {
+          expect(chooseX01TargetForLevel(rem, left, 'double', true, lvl)).toEqual(chooseX01Target(rem, left, 'double', true));
+        }
+      }
+      // Double-In geht vor
+      expect(chooseX01TargetForLevel(501, 3, 'double', false, lvl).ring).toBe('D');
+    }
+    // ab Stufe 7 weiter Stellwürfe
+    expect(dartLabel(chooseX01TargetForLevel(140, 1, 'double', true, 7))).toBe('T14');
+  });
+
   it('Schwache Stufen spielen Kneipen-Logik: auf die 20, einfache Singles auf geraden Rest, kein Bull-Finish', () => {
     const lab = (rem: number, lvl: AILevel = 1) => dartLabel(chooseX01TargetForLevel(rem, 3, 'double', true, lvl));
     expect(lab(501)).toBe('20'); // dicke Single-20

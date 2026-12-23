@@ -7,6 +7,13 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.1.4',
+    date: '23.12.2026',
+    items: [
+      'X01: Die KI-Stufen 4 bis 6 scoren über 100 Rest einfach weiter auf die Triple-20, statt sich wie Profis früh etwas zu stellen. Stärken neu kalibriert, die Averages bleiben gleich.',
+    ],
+  },
+  {
     version: '1.1.3',
     date: '23.12.2026',
     items: [

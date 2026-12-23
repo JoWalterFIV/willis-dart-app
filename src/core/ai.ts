@@ -33,6 +33,8 @@ export interface AIProfile {
    * Cricket: anderes nützliches Feld; X01 (nur 'pro'): im Finish verrechnet.
    */
   mistakes: number;
+  /** X01 (nur 'pro'): über diesem Rest stur auf die T20 scoren – kein Stellen, keine Rechenfehler. */
+  scoreAbove?: number;
 }
 
 /** Vertikale Streuung ist bei echten Spielern etwas größer. */
@@ -45,9 +47,9 @@ export const AI_PROFILES: Record<AILevel, AIProfile> = {
   1:  { name: 'Anfänger', targetAverage: 15, targetDoubleRate: 0.03, targetDartsPerLeg: 100, targetMPR: 0.4, sigma: 46.5, cricketSigma: 78.9, style: 'beginner', scoring: 'S20', tilt: 36, mistakes: 0.3 },
   2:  { name: 'Gelegenheit', targetAverage: 20, targetDoubleRate: 0.04, targetDartsPerLeg: 75, targetMPR: 0.6, sigma: 36.4, cricketSigma: 58, style: 'beginner', scoring: 'S20', tilt: 30, mistakes: 0.27 },
   3:  { name: 'Kneipe', targetAverage: 26, targetDoubleRate: 0.06, targetDartsPerLeg: 58, targetMPR: 0.9, sigma: 30.2, cricketSigma: 39.2, style: 'beginner', scoring: 'T20', tilt: 24, mistakes: 0.24 },
-  4:  { name: 'Hobby', targetAverage: 33, targetDoubleRate: 0.09, targetDartsPerLeg: 46, targetMPR: 1.2, sigma: 23.4, cricketSigma: 29.7, style: 'pro', scoring: 'T20', tilt: 18, mistakes: 0.2 },
-  5:  { name: 'Vereinsneuling', targetAverage: 40, targetDoubleRate: 0.13, targetDartsPerLeg: 38, targetMPR: 1.5, sigma: 19.0, cricketSigma: 23.7, style: 'pro', scoring: 'T20', tilt: 14, mistakes: 0.16 },
-  6:  { name: 'Vereinsspieler', targetAverage: 50, targetDoubleRate: 0.18, targetDartsPerLeg: 30, targetMPR: 1.9, sigma: 14.7, cricketSigma: 19.0, style: 'pro', scoring: 'T20', tilt: 11, mistakes: 0.12 },
+  4:  { name: 'Hobby', targetAverage: 33, targetDoubleRate: 0.09, targetDartsPerLeg: 46, targetMPR: 1.2, sigma: 23.7, cricketSigma: 29.7, style: 'pro', scoring: 'T20', tilt: 18, mistakes: 0.2, scoreAbove: 100 },
+  5:  { name: 'Vereinsneuling', targetAverage: 40, targetDoubleRate: 0.13, targetDartsPerLeg: 38, targetMPR: 1.5, sigma: 19.3, cricketSigma: 23.7, style: 'pro', scoring: 'T20', tilt: 14, mistakes: 0.16, scoreAbove: 100 },
+  6:  { name: 'Vereinsspieler', targetAverage: 50, targetDoubleRate: 0.18, targetDartsPerLeg: 30, targetMPR: 1.9, sigma: 15.1, cricketSigma: 19.0, style: 'pro', scoring: 'T20', tilt: 11, mistakes: 0.12, scoreAbove: 100 },
   7:  { name: 'Liga', targetAverage: 60, targetDoubleRate: 0.23, targetDartsPerLeg: 25, targetMPR: 2.3, sigma: 12.0, cricketSigma: 16.0, style: 'pro', scoring: 'T20', tilt: 8, mistakes: 0.09 },
   8:  { name: 'Stark', targetAverage: 70, targetDoubleRate: 0.28, targetDartsPerLeg: 21, targetMPR: 2.7, sigma: 9.8, cricketSigma: 13.5, style: 'pro', scoring: 'T20', tilt: 6, mistakes: 0.06 },
   9:  { name: 'Sehr stark', targetAverage: 85, targetDoubleRate: 0.35, targetDartsPerLeg: 18, targetMPR: 3.1, sigma: 7.2, cricketSigma: 11.7, style: 'pro', scoring: 'T20', tilt: 5, mistakes: 0.04 },
@@ -242,6 +244,7 @@ export function chooseX01TargetForLevel(rem: number, dartsLeft: number, mode: Ou
   const prof = AI_PROFILES[level];
   if (!isIn) return D(20);
   if (prof.style === 'beginner') return chooseBeginnerTarget(rem, mode, prof.scoring);
+  if (prof.scoreAbove !== undefined && rem > prof.scoreAbove) return T(20);
   if (rng && rng() < prof.mistakes) {
     const alt = x01MistakeTargets(rem, dartsLeft, mode);
     if (alt.length > 0) return alt[Math.floor(rng() * alt.length)];
