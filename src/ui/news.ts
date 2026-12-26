@@ -7,6 +7,17 @@ export interface NewsEntry {
 
 export const NEWS: NewsEntry[] = [
   {
+    version: '1.2.0',
+    date: '26.12.2026',
+    items: [
+      'Ergebnis-Profile: Beim Spielstart wählen, wohin das Ergebnis zählt („Just for fun" oder eigene wie „Training" und „Kneipe"). Die Statistik lässt sich danach filtern. Bisherige Spiele zählen zu „Just for fun".',
+      'Siegerehrung: Checkout-Quote bei X01, Trefferquote jetzt auch bei Bob\'s 27.',
+      'Kein Klicken und Brummen mehr beim Scrollen: Normale Knöpfe reagieren erst beim echten Antippen. Die Wurftasten zählen weiterhin sofort beim Berühren.',
+      'KI: trifft beim Scoring besser und aufs Doppel schlechter, wie echte Spieler. Die Averages der Stufen bleiben gleich.',
+      'Average: Überwerfen zählt jetzt immer als volle Aufnahme (3 Pfeile), auch rückwirkend. Averages können dadurch etwas sinken.',
+    ],
+  },
+  {
     version: '1.1.4',
     date: '23.12.2026',
     items: [

@@ -1,6 +1,6 @@
 // Statistik aus gespeicherten Spielen (pfeilgenau)
 import { BULL_TARGET, type DoubleTarget, type GameRecord } from './dart';
-import type { X01TurnMeta } from './x01';
+import { countedDarts, type X01TurnMeta } from './x01';
 import type { CricketTurnMeta } from './cricket';
 
 export interface X01Stats {
@@ -43,15 +43,16 @@ export function x01Stats(games: GameRecord[], playerId: string): X01Stats {
     for (const t of g.turns) {
       if (t.playerId !== playerId) continue;
       const m = x01Meta(t.meta);
+      const thrown = countedDarts(m);
       gp += m.scored;
-      gd += m.dartsThrown;
+      gd += thrown;
       const v = legVisits.get(m.leg) ?? 0;
       if (v < 3) {
         f9pts += m.scored;
-        f9darts += m.dartsThrown;
+        f9darts += thrown;
       }
       legVisits.set(m.leg, v + 1);
-      legDarts.set(m.leg, (legDarts.get(m.leg) ?? 0) + m.dartsThrown);
+      legDarts.set(m.leg, (legDarts.get(m.leg) ?? 0) + thrown);
       st.checkoutAttempts += m.doubleAttempts ?? 0;
       if (!m.bust) {
         if (m.scored === 180) st.count180++;
@@ -150,12 +151,15 @@ export interface BobsStats {
   best: number | null;
   avgScore: number;
   bestReached: number; // Anzahl erreichter Ziele (max)
+  hits: number;
+  darts: number;
+  hitRate: number; // 0–1
   series: { t: number; score: number; reached: number }[];
   lastHistory: number[];
 }
 
 export function bobsStats(games: GameRecord[], playerId: string): BobsStats {
-  const st: BobsStats = { games: 0, best: null, avgScore: 0, bestReached: 0, series: [], lastHistory: [] };
+  const st: BobsStats = { games: 0, best: null, avgScore: 0, bestReached: 0, hits: 0, darts: 0, hitRate: 0, series: [], lastHistory: [] };
   let total = 0;
   for (const g of games) {
     if (g.mode !== 'bobs27' || !g.finishedAt || !g.playerIds.includes(playerId)) continue;
@@ -164,7 +168,10 @@ export function bobsStats(games: GameRecord[], playerId: string): BobsStats {
     let reached = 0;
     for (const t of g.turns) {
       if (t.playerId !== playerId) continue;
-      score = (t.meta as { score: number }).score;
+      const m = t.meta as { score: number; hits: number };
+      score = m.score;
+      st.hits += m.hits;
+      st.darts += 3;
       history.push(score);
       reached++;
     }
@@ -175,6 +182,7 @@ export function bobsStats(games: GameRecord[], playerId: string): BobsStats {
     st.series.push({ t: g.finishedAt, score, reached });
     st.lastHistory = history;
   }
+  st.hitRate = st.darts ? st.hits / st.darts : 0;
   st.avgScore = st.games ? total / st.games : 0;
   return st;
 }

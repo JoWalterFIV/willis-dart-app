@@ -129,6 +129,21 @@ export const de = {
   'result.menu': 'Zum Menü',
   'result.undoLast': 'Letzten Wurf zurücknehmen',
 
+  'result.quote': 'Quote',
+  'result.maxCheckout': 'Max CO',
+  'result.quoteHint': 'Quote: Checkouts / Pfeile aufs Doppel. Max CO: höchster Checkout.',
+
+  // Ergebnis-Profile
+  'profile.title': 'Ergebnis-Profil',
+  'profile.titles': 'Ergebnis-Profile',
+  'profile.hint': 'Die Statistik lässt sich nach Profil filtern.',
+  'profile.add': '+ Neu',
+  'profile.new': 'Neues Profil anlegen',
+  'profile.all': 'Alle Profile',
+  'profile.default': 'Standard',
+  'profile.nameTaken': 'Diesen Namen gibt es schon.',
+  'profile.deleteConfirm': 'Profil „{name}" löschen? Die Spiele bleiben erhalten und zählen dann zu „Just for fun".',
+
   // Statistik
   'stats.title': 'Statistik',
   'stats.player': 'Spieler',
@@ -172,7 +187,7 @@ export const de = {
   'settings.iosHapticOn.down': 'beim Berühren',
   'settings.iosHapticOn.up': 'beim Loslassen',
   'settings.hapticAndroid': 'Jeder Wurf vibriert gleich kräftig, Bedienknöpfe etwas leichter; Bust und Sieg haben eigene Muster.',
-  'settings.hapticIOS': 'iPhone: Haptik über System-Tick (ab iOS 18). Falls „beim Berühren" nichts spürbar ist, „beim Loslassen" wählen.',
+  'settings.hapticIOS': 'iPhone: Haptik über System-Tick (ab iOS 18). Falls bei den Wurftasten „beim Berühren" nichts spürbar ist, „beim Loslassen" wählen.',
   'settings.hapticNone': 'Dieses Gerät/dieser Browser unterstützt keine Vibration.',
   'settings.testUi': 'Test: Knopf',
   'settings.testTap': 'Test: Wurf',

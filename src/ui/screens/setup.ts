@@ -13,6 +13,8 @@ import { DEFAULT_CRICKET, type CricketSettings } from '../../core/cricket';
 import { newRecord } from '../../core/engine';
 import { newPlayerDialog } from './players';
 import { go } from '../router';
+import { FUN_PROFILE, listProfiles } from '../../storage/profiles';
+import { newProfileDialog, profileOptions } from '../components/profiles';
 
 interface SetupState {
   settings: X01Settings | DoubleRoundSettings | Bobs27Settings | CricketSettings;
@@ -49,16 +51,15 @@ export async function adaptiveLevelFor(humanId: string, fallback: AILevel): Prom
 /** Revanche: bei „Mitwachsend" mit der inzwischen erreichten Stufe. */
 export async function rematch(g: GameRecord) {
   const ad = adaptiveOf(g.settings);
-  if (!ad) return startGame(g.mode, g.settings, g.playerIds);
+  if (!ad) return startGame(g.mode, g.settings, g.playerIds, g.profileId);
   const lvl = await adaptiveLevelFor(ad.humanId, ad.startLevel);
   const ai = await getAIPlayer(lvl);
   const aiAdaptive: AdaptiveInfo = { humanId: ad.humanId, aiId: ai.id, startLevel: lvl };
-  return startGame(g.mode, { ...g.settings, aiAdaptive }, g.playerIds.map((id) => (id === ad.aiId ? ai.id : id)));
+  return startGame(g.mode, { ...g.settings, aiAdaptive }, g.playerIds.map((id) => (id === ad.aiId ? ai.id : id)), g.profileId);
 }
 
-/** Startet ein Spiel mit gegebenen Einstellungen und Teilnehmer-IDs. */
 /** Startet ein Spiel. Ist noch ein Spiel offen, wird gefragt: verwerfen, fortsetzen oder abbrechen. */
-export async function startGame(mode: GameMode, settings: object, playerIds: string[]) {
+export async function startGame(mode: GameMode, settings: object, playerIds: string[], profileId?: string) {
   const open = await getOpenGame();
   if (open) {
     const pick = await choose(t('setup.openGameExists'), [
@@ -68,7 +69,7 @@ export async function startGame(mode: GameMode, settings: object, playerIds: str
     if (pick === null) return;
     if (pick === 'continue') return go(`game/${open.id}`);
   }
-  const g = newRecord(uid(), mode, settings, playerIds);
+  const g = newRecord(uid(), mode, settings, playerIds, profileId);
   await saveGame(g);
   await pruneOpenGames(g.id); // höchstens ein offenes Spiel
   go(`game/${g.id}`);
@@ -98,6 +99,9 @@ export async function setupScreen(root: HTMLElement, params: string[]) {
   let players: Player[] = await listPlayers();
   const games = await listGames();
   const st = await loadSetup(mode);
+  // Startet bewusst immer mit „Just for fun“, damit nichts versehentlich in einem ernsthaften Profil landet
+  let profiles = await listProfiles();
+  let profileId = FUN_PROFILE.id;
   st.selected = st.selected.filter((id) => players.some((p) => p.id === id));
   if (st.selected.length === 0 && players.length > 0) st.selected = [players[0].id];
 
@@ -283,6 +287,25 @@ export async function setupScreen(root: HTMLElement, params: string[]) {
       ));
     }
 
+    // Ergebnis-Profil
+    body.append(
+      h('h2', null, t('profile.title')),
+      h('div', { class: 'profile-row' },
+        h('select', { 'aria-label': t('profile.title'), onchange: (e: Event) => { profileId = (e.target as HTMLSelectElement).value; } }, profileOptions(profiles, profileId)),
+        h('button', {
+          class: 'btn', type: 'button',
+          onclick: async () => {
+            const p = await newProfileDialog();
+            if (!p) return;
+            profiles = await listProfiles();
+            profileId = p.id;
+            render();
+          },
+        }, t('profile.add')),
+      ),
+      h('p', { class: 'muted small', style: 'margin:6px 0 0' }, t('profile.hint')),
+    );
+
     body.append(
       h('button', {
         class: 'btn big primary block', style: 'margin-top: 20px',
@@ -304,7 +327,7 @@ export async function setupScreen(root: HTMLElement, params: string[]) {
             }
           }
           if (mode === 'x01' || mode === 'cricket') (settings as X01Settings | CricketSettings).startingPlayer = Math.min((settings as X01Settings | CricketSettings).startingPlayer ?? 0, ids.length - 1);
-          await startGame(mode, settings, ids);
+          await startGame(mode, settings, ids, profileId);
         },
       }, t('start')),
     );

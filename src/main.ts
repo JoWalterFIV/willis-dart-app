@@ -1,7 +1,6 @@
 import './ui/styles.css';
 import { startRouter, route } from './ui/router';
 import { installHaptics } from './ui/haptics';
-import { installSlipTap } from './ui/slipTap';
 import { showSplash } from './ui/splash';
 import { pruneOpenGames } from './storage/db';
 import { appSettings, initSettings, renderUpdateBanner, setRegistration, setUpdater, signalNeedRefresh, updateSettings } from './ui/app';
@@ -18,7 +17,6 @@ async function boot() {
   await initSettings();
   await pruneOpenGames().catch(() => 0); // liegengebliebene ältere offene Spiele aufräumen
   installHaptics();
-  installSlipTap();
   route('home', homeScreen);
   route('players', playersScreen);
   route('setup', setupScreen);

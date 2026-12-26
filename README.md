@@ -4,7 +4,9 @@ Dart-Scoring als installierbare Progressive Web App – läuft komplett offline,
 
 **Spielmodi:** X01 (301/501/701/901/frei, Double-In, Single/Double/Master-Out, Legs/Sets, 1–4 Spieler), Cricket (Standard, Cut-Throat, Ohne Punkte; Legs, 1–4 Spieler), Double-Round (Halbierungs-Doppel-Training), Bob's 27. In allen Modi optional ein KI-Gegner (10 Stufen von „Anfänger“ Ø ~15 bis „Profi“ Ø ~100, optional „Mitwachsend“).
 
-**Feedback:** Jeder Knopf gibt sofort Haptik (Android: Vibration, iPhone ab iOS 18: System-Tick). Jeder Wurf fühlt sich einheitlich an, Bedienknöpfe etwas leichter, Bust kräftiger, Sieg mit eigenem Muster. Stärke, Klick-Ton und Signaltöne sind in den Einstellungen wählbar.
+**Ergebnis-Profile:** Jedes Spiel zählt zu einem Profil („Just for fun“ oder eigene, z. B. „Training“); die Statistik ist danach filterbar (`src/storage/profiles.ts`).
+
+**Feedback:** Wurftasten geben sofort beim Berühren Haptik, alle anderen Knöpfe beim Antippen (nicht beim Scrollen) (Android: Vibration, iPhone ab iOS 18: System-Tick). Jeder Wurf fühlt sich einheitlich an, Bedienknöpfe etwas leichter, Bust kräftiger, Sieg mit eigenem Muster. Stärke, Klick-Ton und Signaltöne sind in den Einstellungen wählbar.
 
 **KI-Würfe:** Die KI wirft sichtbar auf eine animierte Scheibe (ca. 3 s pro Pfeil, Landepunkt aus dem Streuungsmodell, „Plopp“ per Web Audio). Die Pfeile sind echte 3D-Körper (`src/core/dartPhysics.ts`): Flugbogen im Raum, gedämpfte Gier-/Nickschwingung mit Überschwingen, Drall, perspektivische Projektion aus Werfersicht. KI-Pfeile können steckende Pfeile treffen (`collide`/`resolveThrow`): meist Ablenker, selten Bouncer (0 Punkte, mit Klack und Aufprall am Boden), ganz selten Robin Hood – in jedem Animationsmodus und in der Kalibrierung berücksichtigt. Einstellbar: Sofort / Schnell / Realistisch; Antippen spult vor.
 
@@ -48,7 +50,7 @@ Spiele werden ereignisbasiert (pfeilgenau) gespeichert; der Spielstand wird jewe
 
 ### KI-Kalibrierung
 
-Die KI zielt auf echte Board-Koordinaten (mm) und streut normalverteilt, vertikal 20 % stärker als horizontal; pro Aufnahme schwankt die Form leicht (σ × e^N(0; 0,12)). Stufe 1–3 spielen mit Kneipen-Logik (auf die 20, ab ca. 60 Rest einfache Singles auf einen geraden Rest, kein Bull-Finish), ab Stufe 4 mit Profi-Checkout-Wegen und Stellwürfen; Stufe 4–6 scoren dabei über 100 Rest immer auf die T20 (`scoreAbove`). Im Cricket nutzt die KI dasselbe Modell mit eigenem, auf die Ziel-MPR (0,4 bis 3,5) kalibriertem σ (`cricketSigma`). σ je Stufe steht in `AI_PROFILES` (`src/core/ai.ts`) und ist per Simulation (501 Double-Out) auf die Ziel-Averages kalibriert; `tests/ai.test.ts` prüft jede Stufe (±10 %, fester Seed) und die strenge Reihenfolge.
+Die KI zielt auf echte Board-Koordinaten (mm) und streut normalverteilt, vertikal 20 % stärker als horizontal; aufs Doppel ist σ um 25 % größer (`DOUBLE_SPREAD`, nicht im Cricket); pro Aufnahme schwankt die Form leicht (σ × e^N(0; 0,12)). Stufe 1–3 spielen mit Kneipen-Logik (auf die 20, ab ca. 60 Rest einfache Singles auf einen geraden Rest, kein Bull-Finish), ab Stufe 4 mit Profi-Checkout-Wegen und Stellwürfen; Stufe 4–6 scoren dabei über 100 Rest immer auf die T20 (`scoreAbove`). Im Cricket nutzt die KI dasselbe Modell mit eigenem, auf die Ziel-MPR (0,4 bis 3,5) kalibriertem σ (`cricketSigma`). σ je Stufe steht in `AI_PROFILES` (`src/core/ai.ts`) und ist per Simulation (501 Double-Out) auf die Ziel-Averages kalibriert; `tests/ai.test.ts` prüft jede Stufe (±10 %, fester Seed) und die strenge Reihenfolge.
 
 ### Datenbank-Schema
 

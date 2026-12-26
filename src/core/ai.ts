@@ -1,8 +1,8 @@
 // KI-Gegner: Zielwahl + normalverteilte Streuung (x/y getrennt) auf echter Board-Geometrie
-import { type AILevel, AI_LEVELS, type Dart, dartValue, type DoubleTarget, doubleTargetDart, hitsDoubleTarget, S, T, SB, DB, D } from './dart';
+import { type AILevel, AI_LEVELS, type Dart, dartValue, type DoubleTarget, doubleTargetDart, hitsDoubleTarget, isDouble, S, T, SB, DB, D } from './dart';
 import { aimPoint, segmentAt } from './board';
 import { checkoutRoute, type OutMode } from './checkout';
-import { applyX01, initX01, DEFAULT_X01, type X01State } from './x01';
+import { applyX01, countedDarts, initX01, DEFAULT_X01, type X01State } from './x01';
 import { resolveThrow, type DartPose } from './dartPhysics';
 
 export type Rng = () => number;
@@ -15,7 +15,7 @@ export interface AIProfile {
   targetDartsPerLeg: number;
   /** Ziel-MPR im Cricket (Richtwert). */
   targetMPR: number;
-  /** Streuung horizontal (mm); vertikal = sigma × SIGMA_Y_FACTOR. Per Simulation kalibriert (npm run ai:calibrate). */
+  /** Streuung beim Scoring, horizontal (mm); aufs Doppel × DOUBLE_SPREAD; vertikal = sigma × SIGMA_Y_FACTOR. Per Simulation kalibriert (npm run ai:calibrate). */
   sigma: number;
   /** Streuung im Cricket (gleiches Modell, separat auf die Ziel-MPR kalibriert). */
   cricketSigma: number;
@@ -39,21 +39,26 @@ export interface AIProfile {
 
 /** Vertikale Streuung ist bei echten Spielern etwas größer. */
 export const SIGMA_Y_FACTOR = 1.2;
+/**
+ * Druck beim Wurf aufs Doppel (X01, Double-Round, Bob's 27): Streuung größer als beim Scoring.
+ * Cricket ist nicht betroffen (eigenes σ). Bei Änderung σ neu kalibrieren.
+ */
+export const DOUBLE_SPREAD = 1.25;
 /** Formschwankung pro Aufnahme: σ wird mit exp(N(0, FORM_SPREAD)) multipliziert. */
 export const FORM_SPREAD = 0.12;
 
 // prettier-ignore
 export const AI_PROFILES: Record<AILevel, AIProfile> = {
-  1:  { name: 'Anfänger', targetAverage: 15, targetDoubleRate: 0.03, targetDartsPerLeg: 100, targetMPR: 0.4, sigma: 46.5, cricketSigma: 78.9, style: 'beginner', scoring: 'S20', tilt: 36, mistakes: 0.3 },
-  2:  { name: 'Gelegenheit', targetAverage: 20, targetDoubleRate: 0.04, targetDartsPerLeg: 75, targetMPR: 0.6, sigma: 36.4, cricketSigma: 58, style: 'beginner', scoring: 'S20', tilt: 30, mistakes: 0.27 },
-  3:  { name: 'Kneipe', targetAverage: 26, targetDoubleRate: 0.06, targetDartsPerLeg: 58, targetMPR: 0.9, sigma: 30.2, cricketSigma: 39.2, style: 'beginner', scoring: 'T20', tilt: 24, mistakes: 0.24 },
-  4:  { name: 'Hobby', targetAverage: 33, targetDoubleRate: 0.09, targetDartsPerLeg: 46, targetMPR: 1.2, sigma: 23.7, cricketSigma: 29.7, style: 'pro', scoring: 'T20', tilt: 18, mistakes: 0.2, scoreAbove: 100 },
-  5:  { name: 'Vereinsneuling', targetAverage: 40, targetDoubleRate: 0.13, targetDartsPerLeg: 38, targetMPR: 1.5, sigma: 19.3, cricketSigma: 23.7, style: 'pro', scoring: 'T20', tilt: 14, mistakes: 0.16, scoreAbove: 100 },
-  6:  { name: 'Vereinsspieler', targetAverage: 50, targetDoubleRate: 0.18, targetDartsPerLeg: 30, targetMPR: 1.9, sigma: 15.1, cricketSigma: 19.0, style: 'pro', scoring: 'T20', tilt: 11, mistakes: 0.12, scoreAbove: 100 },
-  7:  { name: 'Liga', targetAverage: 60, targetDoubleRate: 0.23, targetDartsPerLeg: 25, targetMPR: 2.3, sigma: 12.0, cricketSigma: 16.0, style: 'pro', scoring: 'T20', tilt: 8, mistakes: 0.09 },
-  8:  { name: 'Stark', targetAverage: 70, targetDoubleRate: 0.28, targetDartsPerLeg: 21, targetMPR: 2.7, sigma: 9.8, cricketSigma: 13.5, style: 'pro', scoring: 'T20', tilt: 6, mistakes: 0.06 },
-  9:  { name: 'Sehr stark', targetAverage: 85, targetDoubleRate: 0.35, targetDartsPerLeg: 18, targetMPR: 3.1, sigma: 7.2, cricketSigma: 11.7, style: 'pro', scoring: 'T20', tilt: 5, mistakes: 0.04 },
-  10: { name: 'Profi', targetAverage: 100, targetDoubleRate: 0.42, targetDartsPerLeg: 15, targetMPR: 3.5, sigma: 5.3, cricketSigma: 10.3, style: 'pro', scoring: 'T20', tilt: 3, mistakes: 0.02 },
+  1:  { name: 'Anfänger', targetAverage: 15, targetDoubleRate: 0.03, targetDartsPerLeg: 100, targetMPR: 0.4, sigma: 34.2, cricketSigma: 78.9, style: 'beginner', scoring: 'S20', tilt: 36, mistakes: 0.3 },
+  2:  { name: 'Gelegenheit', targetAverage: 20, targetDoubleRate: 0.04, targetDartsPerLeg: 75, targetMPR: 0.6, sigma: 28.2, cricketSigma: 58, style: 'beginner', scoring: 'S20', tilt: 30, mistakes: 0.27 },
+  3:  { name: 'Kneipe', targetAverage: 26, targetDoubleRate: 0.06, targetDartsPerLeg: 58, targetMPR: 0.9, sigma: 23.5, cricketSigma: 39.2, style: 'beginner', scoring: 'T20', tilt: 24, mistakes: 0.24 },
+  4:  { name: 'Hobby', targetAverage: 33, targetDoubleRate: 0.09, targetDartsPerLeg: 46, targetMPR: 1.2, sigma: 19.1, cricketSigma: 29.7, style: 'pro', scoring: 'T20', tilt: 18, mistakes: 0.2, scoreAbove: 100 },
+  5:  { name: 'Vereinsneuling', targetAverage: 40, targetDoubleRate: 0.13, targetDartsPerLeg: 38, targetMPR: 1.5, sigma: 16.4, cricketSigma: 23.7, style: 'pro', scoring: 'T20', tilt: 14, mistakes: 0.16, scoreAbove: 100 },
+  6:  { name: 'Vereinsspieler', targetAverage: 50, targetDoubleRate: 0.18, targetDartsPerLeg: 30, targetMPR: 1.9, sigma: 13.3, cricketSigma: 19.0, style: 'pro', scoring: 'T20', tilt: 11, mistakes: 0.12, scoreAbove: 100 },
+  7:  { name: 'Liga', targetAverage: 60, targetDoubleRate: 0.23, targetDartsPerLeg: 25, targetMPR: 2.3, sigma: 10.9, cricketSigma: 16.0, style: 'pro', scoring: 'T20', tilt: 8, mistakes: 0.09 },
+  8:  { name: 'Stark', targetAverage: 70, targetDoubleRate: 0.28, targetDartsPerLeg: 21, targetMPR: 2.7, sigma: 8.9, cricketSigma: 13.5, style: 'pro', scoring: 'T20', tilt: 6, mistakes: 0.06 },
+  9:  { name: 'Sehr stark', targetAverage: 85, targetDoubleRate: 0.35, targetDartsPerLeg: 18, targetMPR: 3.1, sigma: 6.7, cricketSigma: 11.7, style: 'pro', scoring: 'T20', tilt: 5, mistakes: 0.04 },
+  10: { name: 'Profi', targetAverage: 100, targetDoubleRate: 0.42, targetDartsPerLeg: 15, targetMPR: 3.5, sigma: 5.0, cricketSigma: 10.3, style: 'pro', scoring: 'T20', tilt: 3, mistakes: 0.02 },
 };
 
 /** Abbildung der alten Skala (1–5, Ø 30/45/60/75/90) auf die neue. */
@@ -132,8 +137,13 @@ export function throwAt(target: Dart, sigma: number, rng: Rng = Math.random): Da
   return throwShot(target, sigma, rng).dart;
 }
 
-export function levelSigma(level: AILevel, form = 1): number {
-  return AI_PROFILES[level].sigma * form;
+/** Streuung für ein Ziel: aufs Doppel (inkl. Bull) größer als beim Scoring. */
+export function spreadFor(target: Dart, sigma: number): number {
+  return isDouble(target) ? sigma * DOUBLE_SPREAD : sigma;
+}
+
+export function levelSigma(level: AILevel, target: Dart, form = 1): number {
+  return spreadFor(target, AI_PROFILES[level].sigma) * form;
 }
 
 export function cricketSigma(level: AILevel, form = 1): number {
@@ -255,7 +265,7 @@ export function chooseX01TargetForLevel(rem: number, dartsLeft: number, mode: Ou
 export function aiX01Shot(s: X01State, level: AILevel, rng: Rng = Math.random, form = 1): Shot {
   const p = s.players[s.current];
   const target = chooseX01TargetForLevel(p.remaining, 3 - s.visitDarts.length, s.settings.outMode, p.isIn, level, rng);
-  return throwShot(target, levelSigma(level, form), rng);
+  return throwShot(target, levelSigma(level, target, form), rng);
 }
 
 export function aiX01Dart(s: X01State, level: AILevel, rng: Rng = Math.random, form = 1): Dart {
@@ -264,7 +274,8 @@ export function aiX01Dart(s: X01State, level: AILevel, rng: Rng = Math.random, f
 
 /** KI wirft auf ein vorgegebenes Doppel (Double-Round / Bob's 27). */
 export function aiDoubleShot(target: DoubleTarget, level: AILevel, sbCounts = false, rng: Rng = Math.random, form = 1): Shot & { hit: boolean } {
-  const shot = throwShot(doubleTargetDart(target), levelSigma(level, form), rng);
+  const aim = doubleTargetDart(target);
+  const shot = throwShot(aim, levelSigma(level, aim, form), rng);
   return { ...shot, hit: hitsDoubleTarget(shot.dart, target, sbCounts) };
 }
 
@@ -298,13 +309,13 @@ export function simulateLevel(level: AILevel, legs: number, rng: Rng, sigmaOverr
       const p = s.players[0];
       const target = chooseX01TargetForLevel(p.remaining, 3 - s.visitDarts.length, 'double', p.isIn, level, rng);
       // inkl. Kollisionen mit den steckenden Pfeilen der Aufnahme (Ablenker, Bouncer)
-      const r = resolveThrow(throwShot(target, sigma * form, rng), AI_PROFILES[level].tilt, stuck, rng);
+      const r = resolveThrow(throwShot(target, spreadFor(target, sigma) * form, rng), AI_PROFILES[level].tilt, stuck, rng);
       if (r.pose) stuck.push(r.pose);
       applyX01(s, { type: 'dart', dart: r.dart });
     }
     for (const t of s.turns) {
       pts += t.meta.scored;
-      darts += t.meta.dartsThrown;
+      darts += countedDarts(t.meta);
       attempts += t.meta.doubleAttempts;
       if (t.meta.checkout) checkouts++;
     }

@@ -37,6 +37,11 @@ export interface X01TurnMeta {
   visitInput?: boolean;
 }
 
+/** Pfeile für Average und Leg-Länge: Eine überworfene Aufnahme zählt immer als volle Aufnahme (3 Pfeile). */
+export function countedDarts(m: Pick<X01TurnMeta, 'bust' | 'dartsThrown'>): number {
+  return m.bust ? 3 : m.dartsThrown;
+}
+
 export interface X01Turn extends Turn {
   meta: X01TurnMeta & Record<string, unknown>;
 }
@@ -288,8 +293,8 @@ export function x01LiveStats(s: X01State, playerId: string): X01LiveStats {
   for (const t of x01AllTurns(s)) {
     if (t.playerId !== playerId) continue;
     pts += t.meta.scored;
-    darts += t.meta.dartsThrown;
-    if (t.meta.leg === s.legIndex && !s.finished) legDarts += t.meta.dartsThrown;
+    darts += countedDarts(t.meta);
+    if (t.meta.leg === s.legIndex && !s.finished) legDarts += countedDarts(t.meta);
     if (!t.meta.partial) last = t.meta.bust ? 0 : t.meta.scored;
   }
   return { average: darts ? (pts / darts) * 3 : 0, dartsInLeg: legDarts, lastScore: last };

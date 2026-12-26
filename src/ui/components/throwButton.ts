@@ -26,7 +26,7 @@ export function pressButton(attrs: Attrs, onPress: () => void, ...children: (Nod
   install();
   return h('button', {
     ...attrs,
-    'data-press': '', // schon gezählt: slipTap lässt sie in Ruhe
+    'data-press': '', // Haptik beim Aufsetzen (haptics.ts), nicht erst beim click
     onpointerdown: (e: PointerEvent) => {
       if (attrs.disabled || (e.pointerType === 'mouse' && e.button !== 0)) return;
       swallowClick = true;

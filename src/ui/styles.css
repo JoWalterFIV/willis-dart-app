@@ -317,6 +317,16 @@ table.tbl th, table.tbl td { padding: 8px 6px; border-bottom: 1px solid var(--li
 table.tbl th:first-child, table.tbl td:first-child { text-align: left; }
 table.tbl th { color: var(--fg2); font-weight: 600; font-size: 0.85rem; }
 
+.tbl-scroll { overflow-x: auto; padding: 10px; }
+.tbl-scroll table.tbl { font-size: 0.92rem; }
+.tbl-scroll table.tbl th { font-size: 0.76rem; }
+.tbl-scroll table.tbl th, .tbl-scroll table.tbl td { padding: 8px 4px; }
+.tbl-scroll table.tbl td:first-child { overflow-wrap: anywhere; min-width: 4.5em; }
+table.tbl .rate { white-space: nowrap; }
+table.tbl .rate small { display: block; color: var(--fg2); font-size: 0.8rem; }
+.profile-row { display: flex; gap: 8px; }
+.profile-row select { flex: 1; min-width: 0; }
+
 /* ---------- Statistik ---------- */
 .kpis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
 .kpi { background: var(--bg2); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; }

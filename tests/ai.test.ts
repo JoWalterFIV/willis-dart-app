@@ -1,9 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import {
   AI_PROFILES, simulateLevel, seededRng, chooseX01Target, chooseX01TargetForLevel, aiDoubleDart, visitForm,
-  levelBelowAverage, aiLevelLabel, LEGACY_LEVEL_MAP, clampLevel,
+  levelBelowAverage, aiLevelLabel, LEGACY_LEVEL_MAP, clampLevel, levelSigma, DOUBLE_SPREAD,
 } from '../src/core/ai';
-import { AI_LEVELS, dartLabel, type AILevel } from '../src/core/dart';
+import { AI_LEVELS, D, DB, S, SB, T, dartLabel, type AILevel } from '../src/core/dart';
 
 describe('KI-Zielwahl', () => {
   it('Scoring auf T20, Checkout-Weg im Finish, Setup auf gutes Double', () => {
@@ -126,5 +126,15 @@ describe('KI-Kalibrierung (Simulation 501 Double-Out, fester Seed)', () => {
     const r1 = rate(1), r5 = rate(5), r10 = rate(10);
     expect(r1).toBeLessThan(r5);
     expect(r5).toBeLessThan(r10);
+  });
+});
+
+describe('Druck aufs Doppel', () => {
+  it('größere Streuung auf Doppel und Bull, nicht auf Single, Triple und Single-Bull', () => {
+    for (const lvl of AI_LEVELS) {
+      const base = AI_PROFILES[lvl].sigma;
+      for (const d of [D(20), DB]) expect(levelSigma(lvl, d)).toBeCloseTo(base * DOUBLE_SPREAD);
+      for (const d of [S(20), T(20), SB]) expect(levelSigma(lvl, d)).toBeCloseTo(base);
+    }
   });
 });

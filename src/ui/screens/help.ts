@@ -9,7 +9,7 @@ const SECTIONS: Section[] = [
   {
     title: 'Schnellstart',
     body: [
-      'Spieler anlegen (👥), Modus wählen, im Setup Spieler antippen und mit ▲/▼ die Reihenfolge festlegen, optional einen KI-Gegner dazunehmen – „Spiel starten".',
+      'Spieler anlegen (👥), Modus wählen, im Setup Spieler antippen und mit ▲/▼ die Reihenfolge festlegen, optional einen KI-Gegner dazunehmen, bei Bedarf ein Ergebnis-Profil wählen – „Spiel starten".',
       'Ein laufendes Spiel wird nach jedem Pfeil gespeichert. App schließen, Handy sperren: über „Spiel fortsetzen" geht es genau dort weiter. Es gibt immer nur ein offenes Spiel – wer ein neues startet, wird gefragt, ob das alte verworfen werden soll.',
     ],
   },
@@ -67,7 +67,7 @@ const SECTIONS: Section[] = [
     body: [
       [
         '10 Stufen von „Anfänger" (Ø ~15, ca. 100 Pfeile pro 501-Leg) bis „Profi" (Ø ~100). Die Stufen sind per Simulation auf den angegebenen 3-Dart-Average kalibriert.',
-        'Die KI wirft physikalisch: Sie zielt auf echte Board-Koordinaten und streut normalverteilt, mit Formschwankung pro Aufnahme. Stufe 1–3 spielen wie in der Kneipe (auf die 20, ab ca. 60 Rest auf einen geraden Rest, kein Bull-Finish), ab Stufe 4 mit Profi-Checkoutwegen (Stufe 4–6 erst ab 100 Rest, darüber immer auf die Triple-20), bei denen sie sich gelegentlich verrechnet – je höher die Stufe, desto seltener.',
+        'Die KI wirft physikalisch: Sie zielt auf echte Board-Koordinaten und streut normalverteilt, mit Formschwankung pro Aufnahme. Aufs Doppel streut sie stärker als beim Scoring. Stufe 1–3 spielen wie in der Kneipe (auf die 20, ab ca. 60 Rest auf einen geraden Rest, kein Bull-Finish), ab Stufe 4 mit Profi-Checkoutwegen (Stufe 4–6 erst ab 100 Rest, darüber immer auf die Triple-20), bei denen sie sich gelegentlich verrechnet – je höher die Stufe, desto seltener.',
         'Steckende Pfeile können im Weg sein: meist Ablenker, selten Bouncer (0 Punkte). Treffer auf Ziffern, Board-Rand oder einen Draht können abprallen und zählen dann ebenfalls 0 – wie am echten Board.',
         'Mitwachsend (nur mit genau einem menschlichen Spieler): nach jedem gewonnenen Leg +1 Stufe, nach jedem verlorenen −1. Die Stufe wird pro Spieler gespeichert.',
         '„Wie ich" (ab 10 eigenen X01-Legs): schlägt die Stufe knapp unter dem eigenen Average vor.',
@@ -79,12 +79,13 @@ const SECTIONS: Section[] = [
     title: 'Statistik',
     body: [
       [
-        '3-Dart-Average: Punkte pro 3 Pfeile, Busts zählen mit 0 und allen geworfenen Pfeilen.',
+        '3-Dart-Average: Punkte pro 3 Pfeile, Busts zählen mit 0 Punkten und immer als volle Aufnahme (3 Pfeile).',
         'First-9: Average der ersten drei Aufnahmen jedes Legs.',
-        'Checkout-Quote: gecheckte Legs ÷ Pfeile aufs Doppel. Als Doppelversuch zählt jeder Pfeil, der bei einem mit einem Pfeil checkbaren Rest geworfen wird (bei Aufnahme-Eingabe die angegebene Zahl).',
+        'Checkout-Quote: gecheckte Legs ÷ Pfeile aufs Doppel. Als Doppelversuch zählt jeder Pfeil, der bei einem mit einem Pfeil checkbaren Rest geworfen wird – gerader Rest bis 40 oder 50 – (bei Aufnahme-Eingabe die angegebene Zahl).',
         'Best Leg: wenigste Pfeile für ein gewonnenes Leg. 100+/140+/180: Anzahl der Aufnahmen in diesen Bereichen.',
         'Cricket: MPR gesamt und je Spiel, Siege/Niederlagen je Variante, Trefferanteil je Feld, Anteil Triples, höchste Runde, 9-Mark-Runden und White Horse (drei verschiedene Triples 15–20 in einer Aufnahme).',
         'Doppel-Matrix: Trefferquote je Doppel aus Double-Round und Bob\'s 27.',
+        'Ergebnis-Profile: Beim Spielstart wählst du, wohin das Ergebnis zählt (Vorgabe „Just for fun", eigene Profile z. B. „Training" oder „Kneipe"). Die Statistik zeigt alle oder ein einzelnes Profil. Im Ergebnis-Bildschirm lässt sich das Profil noch ändern, umbenennen und löschen geht in den Einstellungen.',
         'Gezählt werden nur beendete Spiele. KI-Spieler erscheinen nicht in der Statistik.',
       ],
     ],

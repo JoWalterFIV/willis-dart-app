@@ -96,8 +96,8 @@ export function undoToHuman(g: GameRecord, isAI: (playerId: string) => boolean):
   return syncRecord(g);
 }
 
-export function newRecord(id: string, mode: GameMode, settings: object, playerIds: string[]): GameRecord {
-  const g: GameRecord = { id, mode, settings, playerIds, events: [], turns: [], startedAt: Date.now(), result: {} };
+export function newRecord(id: string, mode: GameMode, settings: object, playerIds: string[], profileId?: string): GameRecord {
+  const g: GameRecord = { id, mode, settings, playerIds, events: [], turns: [], startedAt: Date.now(), result: {}, ...(profileId ? { profileId } : {}) };
   syncRecord(g);
   return g;
 }

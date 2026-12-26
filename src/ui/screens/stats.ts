@@ -4,6 +4,8 @@ import { listPlayers, listGames, getKV, setKV } from '../../storage/db';
 import { x01Stats, doubleMatrix, doubleRoundStats, bobsStats, cricketStats } from '../../core/stats';
 import { bobsTargets } from '../../core/bobs27';
 import { doubleTargetLabel } from '../../core/dart';
+import { listProfiles, profileIdOf } from '../../storage/profiles';
+import { profileOptions } from '../components/profiles';
 import { lineChart, doubleHeatmap } from '../components/charts';
 
 type Tab = 'x01' | 'cricket' | 'doubleRound' | 'bobs27' | 'matrix';
@@ -21,7 +23,11 @@ export async function statsScreen(root: HTMLElement) {
     root.append(h('p', { class: 'muted center' }, t('stats.noPlayers')));
     return;
   }
-  const games = await listGames();
+  const allGames = await listGames();
+  const profiles = await listProfiles();
+  const ALL = 'all';
+  let profile = (await getKV<string>('stats:profile')) ?? ALL;
+  if (!profiles.some((p) => p.id === profile)) profile = ALL;
   let playerId = (await getKV<string>('stats:player')) ?? players[0].id;
   if (!players.some((p) => p.id === playerId)) playerId = players[0].id;
   let tab: Tab = (await getKV<Tab>('stats:tab')) ?? 'x01';
@@ -32,9 +38,14 @@ export async function statsScreen(root: HTMLElement) {
     onchange: (e: Event) => { playerId = (e.target as HTMLSelectElement).value; void setKV('stats:player', playerId); render(); },
   }, players.map((p) => h('option', { value: p.id, selected: p.id === playerId }, p.name)));
   const tabs = h('div', { class: 'tabs', role: 'tablist' });
-  root.append(h('div', { class: 'field' }, select), tabs, body);
+  const profileSelect = h('select', {
+    'aria-label': t('profile.title'),
+    onchange: (e: Event) => { profile = (e.target as HTMLSelectElement).value; void setKV('stats:profile', profile); render(); },
+  }, h('option', { value: ALL, selected: profile === ALL }, t('profile.all')), profileOptions(profiles, profile));
+  root.append(h('div', { class: 'field' }, select, profileSelect), tabs, body);
 
   const render = () => {
+    const games = profile === ALL ? allGames : allGames.filter((g) => profileIdOf(g, profiles) === profile);
     tabs.replaceChildren(...([
       ['x01', t('mode.x01')], ['cricket', t('mode.cricket')], ['doubleRound', t('mode.doubleRound')], ['bobs27', t('mode.bobs27')], ['matrix', t('stats.matrix')],
     ] as [Tab, string][]).map(([k, label]) =>
@@ -113,6 +124,7 @@ export async function statsScreen(root: HTMLElement) {
           kpi(t('stats.games'), String(s.games)),
           kpi(t('stats.best'), String(s.best ?? '–')),
           kpi(t('stats.avgScore'), fmt(s.avgScore)),
+          kpi(t('stats.hitRate'), `${pct(s.hitRate)} (${s.hits}/${s.darts})`),
           kpi(t('stats.reached'), s.bestReached ? doubleTargetLabel(targets[s.bestReached - 1]) : '–'),
         ),
         h('h2', null, `${t('stats.trend')}: ${t('game.score')}`),

@@ -1,4 +1,4 @@
-import { h, header, toast, confirmDialog } from '../dom';
+import { h, header, toast, confirmDialog, promptDialog } from '../dom';
 import { t } from '../../i18n';
 import { appSettings, updateSettings, APP_VERSION, registration, applyTheme, initSettings } from '../app';
 import { clearAll } from '../../storage/db';
@@ -7,6 +7,8 @@ import type { AppSettings } from '../../storage/db';
 import { go } from '../router';
 import { haptic, hapticPlatform } from '../haptics';
 import { NEWS } from '../news';
+import { deleteProfile, FUN_PROFILE, listProfiles, renameProfile } from '../../storage/profiles';
+import { newProfileDialog } from '../components/profiles';
 
 async function isOfflineReady(): Promise<boolean> {
   if (appSettings().offlineReady) return true;
@@ -37,6 +39,7 @@ export async function settingsScreen(root: HTMLElement) {
       h('div', { class: 'seg', role: 'radiogroup', 'aria-label': label },
         opts.map(([v, l]) => h('button', { class: `btn ${cur === v ? 'active' : ''}`, role: 'radio', 'aria-checked': String(cur === v), onclick: () => on(v) }, l)));
 
+    const profiles = await listProfiles();
     const offline = import.meta.env.DEV ? null : await isOfflineReady();
     const fileInput = h('input', {
       type: 'file', accept: 'application/json,.json', class: 'sr-only', 'aria-label': t('settings.import'),
@@ -82,6 +85,33 @@ export async function settingsScreen(root: HTMLElement) {
         seg([['slowmo', t('settings.flightTempo.slowmo')], ['real', t('settings.flightTempo.real')]], st.flightTempo, (v) => void set({ flightTempo: v }), t('settings.flightTempo'))) : null,
       sw(t('settings.plopSound'), 'plopSound'),
       sw(t('settings.splash'), 'splash'),
+      h('h2', null, t('profile.titles')),
+      h('p', { class: 'muted small', style: 'margin-top:0' }, t('profile.hint')),
+      h('div', { class: 'stack' },
+        profiles.map((p) => h('div', { class: 'list-item' },
+          h('span', { class: 'name' }, p.name),
+          p.id === FUN_PROFILE.id ? h('span', { class: 'muted small' }, t('profile.default')) : [
+            h('button', {
+              class: 'btn', 'aria-label': `${t('players.rename')}: ${p.name}`,
+              onclick: async () => {
+                const name = await promptDialog(t('players.rename'), p.name);
+                if (!name) return;
+                if (!(await renameProfile(p.id, name))) toast(t('profile.nameTaken'));
+                void render();
+              },
+            }, '✎'),
+            h('button', {
+              class: 'btn', 'aria-label': `${t('delete')}: ${p.name}`,
+              onclick: async () => {
+                if (!(await confirmDialog(t('profile.deleteConfirm', { name: p.name }), t('delete'), true))) return;
+                await deleteProfile(p.id);
+                void render();
+              },
+            }, '🗑'),
+          ],
+        )),
+        h('button', { class: 'btn block', onclick: async () => { if (await newProfileDialog()) void render(); } }, t('profile.new')),
+      ),
       h('h2', null, t('settings.theme')),
       seg([['system', t('settings.theme.system')], ['dark', t('settings.theme.dark')], ['light', t('settings.theme.light')]], st.theme, (v) => { void set({ theme: v }).then(applyTheme); }, t('settings.theme')),
       h('h2', null, t('settings.language')),

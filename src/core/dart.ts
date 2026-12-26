@@ -40,6 +40,8 @@ export interface GameRecord {
   finishedAt?: number;
   winnerId?: string;
   result: object;
+  /** Ergebnis-Profil; fehlend oder unbekannt = „Just for fun“ (storage/profiles.ts). */
+  profileId?: string;
 }
 
 export const MISS: Dart = { ring: 'MISS', number: null };

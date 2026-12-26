@@ -434,7 +434,7 @@ export function flashElement(el: Element) {
 }
 
 // ---------- Zentraler Listener ----------
-export const TAPPABLE = 'button, [role=button], [role=checkbox], [role=radio], [role=tab], a.btn, label.switch, select';
+const TAPPABLE = 'button, [role=button], [role=checkbox], [role=radio], [role=tab], a.btn, label.switch, select';
 
 function tappable(target: EventTarget | null): HTMLElement | null {
   if (!(target instanceof Element)) return null;
@@ -453,17 +453,25 @@ function kindOf(el: HTMLElement): HapticKind {
 }
 
 let installed = false;
-/** Einmalig: ein delegierter pointerdown-Listener für alle Buttons der App. */
+/**
+ * Einmalig: delegierte Listener für alle Buttons der App.
+ * Spieltasten (data-press) antworten schon beim Aufsetzen – da zählen sie auch.
+ * Alle anderen Knöpfe antworten erst beim echten `click`, damit Scrollen nichts auslöst.
+ */
 export function installHaptics() {
   if (installed) return;
   installed = true;
   platform = detectPlatform(typeof navigator === 'undefined' ? undefined : navigator);
   /** Beim Aufsetzen getroffene Tastenart je Finger (die Taste kann beim Loslassen schon ersetzt sein). */
   const downKind = new Map<number, HapticKind>();
+  /** Letzte Berührung galt einer Spieltaste: Der `click` danach ist schon quittiert (und trifft evtl. einen neuen Knopf). */
+  let pressed = false;
   const onDown = (e: PointerEvent) => {
+    pressed = false;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     const el = tappable(e.target);
-    if (!el) return;
+    if (!el?.matches('[data-press]')) return;
+    pressed = true;
     flashElement(el);
     unlockAudio();
     clickTone();
@@ -475,6 +483,17 @@ export function installHaptics() {
     downKind.delete(e.pointerId);
     if (kind) haptic(kind);
   };
+  const onClick = (e: MouseEvent) => {
+    if (pressed && e.detail !== 0) return;
+    const el = tappable(e.target);
+    if (!el || el.matches('[data-press]')) return;
+    // Schalter: Der Browser schickt nach dem Klick auf die Zeile noch einen auf das Kästchen – nur der zählt
+    if (el.matches('label.switch') && !(e.target instanceof HTMLInputElement)) return;
+    unlockAudio();
+    clickTone();
+    haptic(kindOf(el));
+  };
+  document.addEventListener('click', onClick, { capture: true, passive: true });
   document.addEventListener('pointerdown', onDown, { capture: true, passive: true });
   document.addEventListener('pointerup', onUp, { capture: true, passive: true });
   document.addEventListener('pointercancel', (e) => downKind.delete(e.pointerId), { capture: true, passive: true });
